@@ -59,15 +59,34 @@ MAP_DEFS = [
 BRT = timezone(timedelta(hours=-3))
 
 
-def get_client():
-    for src in ("aws", "ecmwf"):
+import signal
+
+MIRRORS = ("azure", "google", "aws", "ecmwf")
+
+
+class MirrorTimeout(BaseException):
+    pass
+
+
+def _on_alarm(signum, frame):
+    raise MirrorTimeout("Tempo limite excedido no espelho")
+
+
+def get_latest_with_mirrors(latest_req, timeout_s=30):
+    signal.signal(signal.SIGALRM, _on_alarm)
+    last_err = None
+    for src in MIRRORS:
+        signal.alarm(timeout_s)
         try:
             c = Client(source=src, model="ifs", resol="0p25")
-            return c, src
-        except Exception:
-            continue
-    raise RuntimeError("Não foi possível inicializar o cliente ECMWF Open Data.")
-
+            dt = c.latest(**latest_req)
+            signal.alarm(0)
+            return dt, src
+        except (Exception, MirrorTimeout) as exc:
+            signal.alarm(0)
+            print(f"  [Aviso] latest() falhou em {src}: {exc}", flush=True)
+            last_err = exc
+    raise RuntimeError(f"Nenhum espelho ECMWF respondeu a latest(): {last_err}")
 
 def extract_grib_dict(path):
     out = {}
@@ -106,99 +125,106 @@ def extract_grib_dict(path):
     return out
 
 
-def retrieve_with_fallback(req, target):
+def fetch_with_mirrors(req, target, sources, timeout_s=75):
+    signal.signal(signal.SIGALRM, _on_alarm)
     last_err = None
-    for src in ("aws", "ecmwf"):
+    for src in sources:
+        if os.path.exists(target):
+            try:
+                os.remove(target)
+            except OSError:
+                pass
+        signal.alarm(timeout_s)
         try:
-            c = Client(source=src, model="ifs", resol="0p25")
-            c.retrieve(**req, target=target)
+            Client(source=src, model="ifs", resol="0p25").retrieve(**req, target=target)
+            signal.alarm(0)
             return src
-        except Exception as exc:
+        except (Exception, MirrorTimeout) as exc:
+            signal.alarm(0)
+            print(f"    [Aviso] Espelho {src} lento/erro ({exc}); a mudar de espelho...", flush=True)
             last_err = exc
-    raise RuntimeError(f"Falha ao baixar {target}: {last_err}")
+    raise RuntimeError(f"Falha em todos os espelhos para {target}: {last_err}")
 
 
-def download_and_cache(cycle_opt, max_step, step_h, cache_dir):
+def download_step_worker(args):
+    step, date_str, time_int, pref_src, cache_dir = args
+    sfc_grib = os.path.join(cache_dir, f"sfc_{step:03d}.grib2")
+    pl_grib = os.path.join(cache_dir, f"pl_{step:03d}.grib2")
+
+    sfc_params = list(SFC_PARAMS_BASE) + (["tp"] if step > 0 else [])
+    req_sfc = {
+        "date": date_str, "time": time_int, "type": "fc",
+        "step": step, "levtype": "sfc", "param": sfc_params,
+    }
+    req_pl = {
+        "date": date_str, "time": time_int, "type": "fc",
+        "step": step, "levtype": "pl", "levelist": PL_LEVELS, "param": PL_PARAMS,
+    }
+
+    sources = [pref_src] + [m for m in MIRRORS if m != pref_src]
+    used_sfc = fetch_with_mirrors(req_sfc, sfc_grib, sources, timeout_s=60)
+    sources_pl = [used_sfc] + [m for m in sources if m != used_sfc]
+    used_pl = fetch_with_mirrors(req_pl, pl_grib, sources_pl, timeout_s=75)
+
+    sfc = extract_grib_dict(sfc_grib)
+    pl = extract_grib_dict(pl_grib)
+    os.remove(sfc_grib)
+    os.remove(pl_grib)
+
+    lat, lon, msl = sfc["msl"]
+    sp = sfc["sp"][2]
+    t2 = sfc["2t"][2]
+    d2 = sfc["2d"][2]
+    u10 = sfc["10u"][2]
+    v10 = sfc["10v"][2]
+    mucape = sfc["cape"][2] if "cape" in sfc else np.zeros_like(msl)
+    tp_mm = np.maximum(sfc["tp"][2] * 1000.0, 0.0) if (step > 0 and "tp" in sfc) else np.zeros_like(msl)
+
+    levs, _, _, gh = pl["gh"]
+    t_pl = pl["t"][3]
+    q_pl = pl["q"][3]
+    u_pl = pl["u"][3]
+    v_pl = pl["v"][3]
+
+    npz_path = os.path.join(cache_dir, f"f{step:03d}.npz")
+    np.savez(
+        npz_path,
+        lat=lat, lon=lon, levs=levs,
+        msl=msl, sp=sp, t2=t2, d2=d2, u10=u10, v10=v10,
+        mucape=mucape, tp_mm=tp_mm,
+        gh=gh, t_pl=t_pl, q_pl=q_pl, u_pl=u_pl, v_pl=v_pl,
+    )
+    return step, npz_path, used_pl
+
+
+def download_and_cache(cycle_opt, max_step, step_h, cache_dir, workers=4):
     os.makedirs(cache_dir, exist_ok=True)
-    client, src = get_client()
-
     latest_req = {"type": "fc", "step": max_step, "param": "msl", "levtype": "sfc"}
     if cycle_opt in ("00", "12"):
         latest_req["time"] = int(cycle_opt)
 
-    try:
-        init_dt = client.latest(**latest_req)
-    except Exception:
-        client = Client(source="ecmwf", model="ifs", resol="0p25")
-        src = "ecmwf"
-        init_dt = client.latest(**latest_req)
-
+    init_dt, src = get_latest_with_mirrors(latest_req)
     init_dt = init_dt.replace(tzinfo=timezone.utc)
     date_str = init_dt.strftime("%Y%m%d")
     time_int = init_dt.hour
-    print(f"[ECMWF] Fonte={src} | 0.25° | Ciclo={date_str} {time_int:02d}Z | 0..{max_step}h (passo {step_h}h)")
+    print(f"[ECMWF] Espelho inicial={src} | 0.25° | Ciclo={date_str} {time_int:02d}Z | 0..{max_step}h (passo {step_h}h)", flush=True)
 
     steps = list(range(0, max_step + 1, step_h))
-    prev_tp_mm = None
-    step_files = []
 
-    for step in steps:
-        sfc_grib = os.path.join(cache_dir, f"sfc_{step:03d}.grib2")
-        pl_grib = os.path.join(cache_dir, f"pl_{step:03d}.grib2")
+    # Primeiro valida o espelho mais rápido no f000
+    s0, p0, active_src = download_step_worker((steps[0], date_str, time_int, src, cache_dir))
+    print(f"  -> f{s0:03d} descarregado via {active_src}", flush=True)
+    step_files = [(s0, p0)]
 
-        sfc_params = list(SFC_PARAMS_BASE) + (["tp"] if step > 0 else [])
-        req_sfc = {
-            "date": date_str, "time": time_int, "type": "fc",
-            "step": step, "levtype": "sfc", "param": sfc_params,
-        }
-        req_pl = {
-            "date": date_str, "time": time_int, "type": "fc",
-            "step": step, "levtype": "pl", "levelist": PL_LEVELS, "param": PL_PARAMS,
-        }
+    # Descarrega os restantes com 2 processos para evitar bloqueio 503
+    dl_tasks = [(st, date_str, time_int, active_src, cache_dir) for st in steps[1:]]
+    with concurrent.futures.ProcessPoolExecutor(max_workers=min(workers, 2)) as ex:
+        for st, npz_path, used_src in ex.map(download_step_worker, dl_tasks):
+            print(f"  -> f{st:03d} descarregado via {used_src}", flush=True)
+            step_files.append((st, npz_path))
 
-        print(f"  -> Baixando f{step:03d}...", flush=True)
-        retrieve_with_fallback(req_sfc, sfc_grib)
-        retrieve_with_fallback(req_pl, pl_grib)
-
-        sfc = extract_grib_dict(sfc_grib)
-        pl = extract_grib_dict(pl_grib)
-        os.remove(sfc_grib)
-        os.remove(pl_grib)
-
-        lat, lon, msl = sfc["msl"]
-        sp = sfc["sp"][2]
-        t2 = sfc["2t"][2]
-        d2 = sfc["2d"][2]
-        u10 = sfc["10u"][2]
-        v10 = sfc["10v"][2]
-        mucape = sfc["cape"][2] if "cape" in sfc else np.zeros_like(msl)
-
-        if step > 0 and "tp" in sfc:
-            tp_mm = np.maximum(sfc["tp"][2] * 1000.0, 0.0)
-            rain_step = np.maximum(tp_mm - prev_tp_mm, 0.0) if prev_tp_mm is not None else tp_mm
-            prev_tp_mm = tp_mm
-        else:
-            rain_step = np.zeros_like(msl)
-            prev_tp_mm = np.zeros_like(msl)
-
-        levs, _, _, gh = pl["gh"]
-        t_pl = pl["t"][3]
-        q_pl = pl["q"][3]
-        u_pl = pl["u"][3]
-        v_pl = pl["v"][3]
-
-        npz_path = os.path.join(cache_dir, f"f{step:03d}.npz")
-        np.savez_compressed(
-            npz_path,
-            lat=lat, lon=lon, levs=levs,
-            msl=msl, sp=sp, t2=t2, d2=d2, u10=u10, v10=v10,
-            mucape=mucape, rain=rain_step,
-            gh=gh, t_pl=t_pl, q_pl=q_pl, u_pl=u_pl, v_pl=v_pl,
-        )
-        step_files.append((step, npz_path))
-
+    step_files.sort(key=lambda x: x[0])
     return init_dt, step_files
-
 
 def interp_height_3d(z_stack, var_stack, target_z):
     K, Y, X = z_stack.shape
@@ -274,19 +300,50 @@ def compute_severe_2d(levs, sp_pa, u10, v10, gh, u_pl, v_pl, mucape):
     return shr6_kt, du6 * 1.94384, dv6 * 1.94384, srh3, scp_hs, h_sfc
 
 
+_GEOMS = None
+
+
+def get_geoms():
+    global _GEOMS
+    if _GEOMS is None:
+        from shapely.geometry import box
+        bbox = box(LON_MIN - 2.0, LAT_MIN - 2.0, LON_MAX + 2.0, LAT_MAX + 2.0)
+
+        def clip_feat(feat):
+            res = []
+            for g in feat.geometries():
+                if g.intersects(bbox):
+                    try:
+                        cg = g.intersection(bbox)
+                        if not cg.is_empty:
+                            res.append(cg)
+                    except Exception:
+                        res.append(g)
+            return res
+
+        states_feat = cfeature.NaturalEarthFeature(
+            "cultural", "admin_1_states_provinces_lines", "10m",
+            edgecolor="#94a3b8", facecolor="none"
+        )
+        _GEOMS = {
+            "land": clip_feat(cfeature.LAND.with_scale("50m")),
+            "coast": clip_feat(cfeature.COASTLINE.with_scale("50m")),
+            "borders": clip_feat(cfeature.BORDERS.with_scale("50m")),
+            "states": clip_feat(states_feat),
+        }
+    return _GEOMS
+
+
 def setup_map_ax(fig):
+    g = get_geoms()
     ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
     ax.set_extent([LON_MIN, LON_MAX, LAT_MIN, LAT_MAX], crs=ccrs.PlateCarree())
-    ax.set_facecolor("#0b1220")
-    ax.add_feature(cfeature.LAND.with_scale("10m"), facecolor="#111827", zorder=0)
-    ax.add_feature(cfeature.OCEAN.with_scale("10m"), facecolor="#0a1628", zorder=0)
-    ax.add_feature(cfeature.COASTLINE.with_scale("10m"), edgecolor="#cbd5e1", linewidth=0.9, zorder=6)
-    ax.add_feature(cfeature.BORDERS.with_scale("10m"), edgecolor="#e2e8f0", linewidth=1.1, zorder=6)
-    states = cfeature.NaturalEarthFeature(
-        "cultural", "admin_1_states_provinces_lines", "10m",
-        edgecolor="#94a3b8", facecolor="none", linewidth=0.65
-    )
-    ax.add_feature(states, zorder=6)
+    ax.set_facecolor("#0a1628")
+    ax.add_geometries(g["land"], ccrs.PlateCarree(), facecolor="#111827", edgecolor="none", zorder=0)
+    ax.add_geometries(g["coast"], ccrs.PlateCarree(), facecolor="none", edgecolor="#cbd5e1", linewidth=0.9, zorder=6)
+    ax.add_geometries(g["borders"], ccrs.PlateCarree(), facecolor="none", edgecolor="#e2e8f0", linewidth=1.1, zorder=6)
+    ax.add_geometries(g["states"], ccrs.PlateCarree(), facecolor="none", edgecolor="#94a3b8", linewidth=0.65, zorder=6)
+
     gl = ax.gridlines(draw_labels=True, linewidth=0.45, color="#334155", alpha=0.65, linestyle="--", zorder=5)
     gl.top_labels = False
     gl.right_labels = False
@@ -301,7 +358,6 @@ def setup_map_ax(fig):
             path_effects=[pe.withStroke(linewidth=2.0, foreground="#060912")]
         )
     return ax
-
 
 def save_map(fig, path, title, subtitle):
     fig.suptitle(title, fontsize=11.8, fontweight="bold", color="#f8fafc", y=0.965)
@@ -694,7 +750,7 @@ def plot_sounding_city(data, h_sfc_grid, cid, cname, clat, clon, step, out_dir, 
 
 
 def render_step_task(args):
-    step, npz_path, out_dir, init_iso, step_h = args
+    step, npz_path, prev_npz, out_dir, init_iso, step_h = args
     init_dt = datetime.fromisoformat(init_iso)
     valid_utc = init_dt + timedelta(hours=step)
     valid_brt = valid_utc.astimezone(BRT)
@@ -712,7 +768,7 @@ def render_step_task(args):
     i850, i500, i200 = idx_lev(850), idx_lev(500), idx_lev(200)
 
     msl_hpa = gaussian_filter(data["msl"] / 100.0, sigma=1.1)
-    rain = data["rain"]
+    rain = np.maximum(data["tp_mm"] - np.load(prev_npz)["tp_mm"], 0.0) if (step > 0 and prev_npz) else data["tp_mm"]
     u10_kt, v10_kt = data["u10"] * 1.94384, data["v10"] * 1.94384
     mucape = data["mucape"]
 
@@ -1046,7 +1102,7 @@ def main():
 
     max_step = args.days * 24
     if args.step == 3 and max_step > 144:
-        print("[Aviso] Passo 3h no ECMWF vai até 144h (6 dias); usando passo 6h para 7 dias.")
+        print("[Aviso] Passo 3h no ECMWF vai até 144h (6 dias); a usar passo 6h para 7 dias.")
         args.step = 6
 
     cache_dir = "/tmp/ecmwf_meteo_exp"
@@ -1054,10 +1110,15 @@ def main():
         shutil.rmtree(args.out)
     os.makedirs(args.out, exist_ok=True)
 
-    init_dt, step_files = download_and_cache(args.cycle, max_step, args.step, cache_dir)
-    tasks = [(st, p, args.out, init_dt.isoformat(), args.step) for st, p in step_files]
+    print("[Mapas] A pré-carregar geometrias Cartopy...", flush=True)
+    get_geoms()
+    init_dt, step_files = download_and_cache(args.cycle, max_step, args.step, cache_dir, args.workers)
+    tasks = [
+        (st, p, step_files[i - 1][1] if i > 0 else None, args.out, init_dt.isoformat(), args.step)
+        for i, (st, p) in enumerate(step_files)
+    ]
 
-    print(f"[Render] Gerando mapas + sondagens para {len(tasks)} horários em {args.workers} núcleos...", flush=True)
+    print(f"[Render] A gerar mapas + sondagens para {len(tasks)} horários em {args.workers} núcleos...", flush=True)
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as ex:
         for done_step in ex.map(render_step_task, tasks):
             print(f"  ✓ f{done_step:03d} renderizado", flush=True)
@@ -1066,7 +1127,6 @@ def main():
     write_site(args.out, init_dt, steps)
     shutil.rmtree(cache_dir, ignore_errors=True)
     print(f"[OK] Site gerado em {args.out}/ ({len(steps)} quadros).")
-
 
 if __name__ == "__main__":
     main()
