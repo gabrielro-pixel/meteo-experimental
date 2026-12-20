@@ -1,0 +1,59 @@
+name: Meteo Experimental — ECMWF IFS
+
+on:
+  schedule:
+    - cron: '0 8,20 * * *'   # 05h e 17h BRT (ciclos 00Z e 12Z)
+  workflow_dispatch:
+    inputs:
+      days:
+        description: 'Horizonte (dias)'
+        type: choice
+        default: '7'
+        options: ['5', '6', '7']
+      step:
+        description: 'Intervalo entre quadros (horas)'
+        type: choice
+        default: '6'
+        options: ['6', '3']
+      cycle:
+        description: 'Ciclo UTC'
+        type: choice
+        default: 'auto'
+        options: ['auto', '00', '12']
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar bibliotecas nativas (eccodes / geos / proj)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes0 libgeos-dev libproj-dev proj-data proj-bin
+
+      - name: Instalar pacotes Python
+        run: pip install -r requirements.txt
+
+      - name: Baixar ECMWF IFS e gerar mapas + sondagens
+        run: |
+          python3 scripts/run_ecmwf.py \
+            --days "${{ inputs.days || '7' }}" \
+            --step "${{ inputs.step || '6' }}" \
+            --cycle "${{ inputs.cycle || 'auto' }}" \
+            --out site \
+            --workers 4
+
+      - name: Publicar no GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
