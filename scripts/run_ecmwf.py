@@ -33,7 +33,7 @@ PL_PARAMS = ["gh", "t", "q", "u", "v"]
 SFC_PARAMS_BASE = ["msl", "sp", "2t", "2d", "10u", "10v", "cape"]
 
 CITIES = [
-    ("imarui", "Imaruí / Laguna (SC)", -28.34, -48.82),
+    ("laguna", "Laguna (SC)", -28.48, -48.78),
     ("chapeco", "Chapecó (SC)", -27.10, -52.61),
     ("florianopolis", "Florianópolis (SC)", -27.59, -48.55),
     ("curitiba", "Curitiba (PR)", -25.43, -49.27),
@@ -378,7 +378,12 @@ def download_and_cache(cycle_opt, max_step, step_h, cache_dir, workers=4):
     init_dt, active_src = _find_latest_cycle(cycle_opt, max_step)
     date_str = init_dt.strftime("%Y%m%d")
     hh_str = f"{init_dt.hour:02d}"
-    steps = list(range(0, max_step + 1, step_h))
+    if step_h == 3:
+        steps = list(range(0, min(max_step, 144) + 1, 3))
+        if max_step > 144:
+            steps.extend(range(150, max_step + 1, 6))
+    else:
+        steps = list(range(0, max_step + 1, step_h))
 
     print(f"[ECMWF-HTTP] 0.25° | Ciclo={date_str} {hh_str}Z | 0..{max_step}h (passo {step_h}h) | sem multiurl", flush=True)
 
@@ -389,7 +394,7 @@ def download_and_cache(cycle_opt, max_step, step_h, cache_dir, workers=4):
     step_files = [(s0, npz0)]
 
     # Baixa os demais com 2 threads (compartilha disjuntor) e extrai GRIB na thread principal
-    dl_workers = max(1, min(int(workers), 2))
+    dl_workers = max(1, min(int(workers), 3))
     with ThreadPoolExecutor(max_workers=dl_workers) as ex:
         futs = [
             ex.submit(_download_step_gribs, st, date_str, hh_str, active_src, cache_dir)
@@ -482,6 +487,99 @@ def compute_severe_2d(levs, sp_pa, u10, v10, gh, u_pl, v_pl, mucape):
 _GEOMS = None
 
 
+import subprocess
+from matplotlib.colors import ListedColormap, BoundaryNorm
+from matplotlib.cm import ScalarMappable
+
+BRAND_TITLE = "Meteo Experimental • ECMWF IFS 0.25°"
+BRAND_WATERMARK = "meteo-experimental • ECMWF IFS"
+
+DIAS_PT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+MESES_PT = ["", "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"]
+
+CITY_OFFSETS = {
+    "laguna": (0.24, -0.22, "left"),
+    "florianopolis": (0.24, 0.16, "left"),
+    "chapeco": (-0.24, 0.10, "right"),
+    "curitiba": (-0.24, 0.14, "right"),
+    "cascavel": (-0.24, 0.14, "right"),
+    "porto_alegre": (-0.24, -0.22, "right"),
+    "sao_paulo": (-0.24, 0.16, "right"),
+    "campo_grande": (0.24, 0.12, "left"),
+    "belo_horizonte": (-0.24, 0.16, "right"),
+    "rio_de_janeiro": (0.24, -0.20, "left"),
+    "vitoria": (0.24, 0.08, "left"),
+    "goiania_df": (0.24, 0.12, "left"),
+}
+
+
+def fmt_sigma_utc(dt):
+    return f"{dt:%H}Z {DIAS_PT[dt.weekday()]} {dt:%d}{MESES_PT[dt.month]}{dt:%Y}"
+
+
+def build_smooth_scale(anchors, anchor_colors, sub=4):
+    levels = []
+    colors = []
+    rgb = [np.array(mcolors.to_rgb(c)) for c in anchor_colors]
+    for i in range(len(anchors) - 1):
+        a0, a1 = anchors[i], anchors[i + 1]
+        c0, c1 = rgb[i], rgb[i + 1]
+        for j in range(sub):
+            levels.append(a0 + (a1 - a0) * (j / sub))
+            t = (j + 0.5) / sub
+            colors.append(tuple(c0 + (c1 - c0) * t))
+    levels.append(anchors[-1])
+    cmap = ListedColormap(colors)
+    cmap.set_over(anchor_colors[-1])
+    cmap.set_under(anchor_colors[0])
+    norm = BoundaryNorm(levels, len(colors))
+    return levels, cmap, norm
+
+
+# Mesmas paletas base do wrf-sc
+RAIN_TICKS = [0.5, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100, 150]
+RAIN_ANCHOR_COLS = [
+    "#cfe8fc", "#8cc8fa", "#469cf5", "#1c66e6", "#1bc954", "#0e9933",
+    "#f2e229", "#f59e1d", "#ed5118", "#cc1424", "#8f1266", "#4f0840",
+]
+RAIN_LVLS, RAIN_CMAP, RAIN_NORM = build_smooth_scale(RAIN_TICKS, RAIN_ANCHOR_COLS, sub=4)
+
+CAPE_TICKS = [500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000, 5000]
+CAPE_ANCHOR_COLS = [
+    "#93c5fd", "#38bdf8", "#34d399", "#a3e635", "#facc15",
+    "#fb923c", "#f97316", "#ef4444", "#b91c1c", "#a855f7", "#701a75",
+]
+CAPE_LVLS, CAPE_CMAP, CAPE_NORM = build_smooth_scale(CAPE_TICKS, CAPE_ANCHOR_COLS, sub=4)
+
+VORT_TICKS = [2, 4, 6, 8, 10, 12, 16, 20, 24]
+VORT_ANCHOR_COLS = [
+    "#fef08a", "#fde047", "#facc15", "#fb923c", "#f97316",
+    "#ef4444", "#dc2626", "#991b1b", "#6b21a8",
+]
+VORT_LVLS, VORT_CMAP, VORT_NORM = build_smooth_scale(VORT_TICKS, VORT_ANCHOR_COLS, sub=4)
+
+JET_TICKS = [50, 65, 80, 95, 110, 125, 140, 160, 180]
+JET_ANCHOR_COLS = [
+    "#bae6fd", "#38bdf8", "#2563eb", "#4f46e5", "#7c3aed",
+    "#a855f7", "#d946ef", "#e11d48", "#881337",
+]
+JET_LVLS, JET_CMAP, JET_NORM = build_smooth_scale(JET_TICKS, JET_ANCHOR_COLS, sub=4)
+
+JBN_TICKS = [20, 25, 30, 35, 40, 45, 50, 60, 70]
+JBN_ANCHOR_COLS = [
+    "#d1fae5", "#6ee7b7", "#2dd4bf", "#0ea5e9", "#2563eb",
+    "#4f46e5", "#7c3aed", "#9333ea", "#581c87",
+]
+JBN_LVLS, JBN_CMAP, JBN_NORM = build_smooth_scale(JBN_TICKS, JBN_ANCHOR_COLS, sub=4)
+
+SCP_TICKS = [0.5, 1, 2, 4, 6, 8, 10, 12, 16]
+SCP_ANCHOR_COLS = [
+    "#fef08a", "#facc15", "#fb923c", "#f97316", "#ef4444",
+    "#dc2626", "#be123c", "#9333ea", "#4c1d95",
+]
+SCP_LVLS, SCP_CMAP, SCP_NORM = build_smooth_scale(SCP_TICKS, SCP_ANCHOR_COLS, sub=4)
+
+
 def get_geoms():
     global _GEOMS
     if _GEOMS is None:
@@ -501,11 +599,10 @@ def get_geoms():
             return res
 
         states_feat = cfeature.NaturalEarthFeature(
-            "cultural", "admin_1_states_provinces_lines", "10m",
-            edgecolor="#94a3b8", facecolor="none"
+            "cultural", "admin_1_states_provinces_lines", "10m", facecolor="none"
         )
         _GEOMS = {
-            "land": clip_feat(cfeature.LAND.with_scale("50m")),
+            "lakes": clip_feat(cfeature.LAKES.with_scale("50m")),
             "coast": clip_feat(cfeature.COASTLINE.with_scale("50m")),
             "borders": clip_feat(cfeature.BORDERS.with_scale("50m")),
             "states": clip_feat(states_feat),
@@ -513,36 +610,103 @@ def get_geoms():
     return _GEOMS
 
 
-def setup_map_ax(fig):
-    g = get_geoms()
-    ax = fig.add_subplot(1, 1, 1, projection=ccrs.PlateCarree())
-    ax.set_extent([LON_MIN, LON_MAX, LAT_MIN, LAT_MAX], crs=ccrs.PlateCarree())
-    ax.set_facecolor("#0a1628")
-    ax.add_geometries(g["land"], ccrs.PlateCarree(), facecolor="#111827", edgecolor="none", zorder=0)
-    ax.add_geometries(g["coast"], ccrs.PlateCarree(), facecolor="none", edgecolor="#cbd5e1", linewidth=0.9, zorder=6)
-    ax.add_geometries(g["borders"], ccrs.PlateCarree(), facecolor="none", edgecolor="#e2e8f0", linewidth=1.1, zorder=6)
-    ax.add_geometries(g["states"], ccrs.PlateCarree(), facecolor="none", edgecolor="#94a3b8", linewidth=0.65, zorder=6)
+def _safe_clabel(ax, cs, fmt="%d", fontsize=7.6, color="#0f172a"):
+    try:
+        labels = ax.clabel(cs, fmt=fmt, fontsize=fontsize, colors=color, inline=True, inline_spacing=3)
+        for t in labels:
+            t.set_fontweight("bold")
+            t.set_path_effects([pe.withStroke(linewidth=2.3, foreground="#ffffff", alpha=0.92)])
+    except Exception:
+        pass
 
-    gl = ax.gridlines(draw_labels=True, linewidth=0.45, color="#334155", alpha=0.65, linestyle="--", zorder=5)
+
+def render_sigma_ecmwf_map(
+    draw_fn,
+    path,
+    cmap,
+    norm,
+    ticks,
+    var_label,
+    init_dt,
+    valid_brt,
+    valid_utc,
+    step,
+    min_str,
+    max_str,
+):
+    g = get_geoms()
+    fig = plt.figure(figsize=(9.4, 9.8), facecolor="#ffffff")
+    ax = fig.add_axes([0.075, 0.135, 0.87, 0.765], projection=ccrs.PlateCarree())
+    ax.set_extent([LON_MIN, LON_MAX, LAT_MIN, LAT_MAX], crs=ccrs.PlateCarree())
+    ax.set_facecolor("#ffffff")
+
+    ax.add_geometries(g["lakes"], ccrs.PlateCarree(), facecolor="#eef6ff", edgecolor="#94a3b8", linewidth=0.4, zorder=1.0)
+
+    # Desenho do campo principal, contornos e barbelas
+    draw_fn(ax)
+
+    # Divisas limpas por cima do preenchimento
+    ax.add_geometries(g["states"], ccrs.PlateCarree(), facecolor="none", edgecolor="#64748b", linewidth=0.65, zorder=6.0)
+    ax.add_geometries(g["coast"], ccrs.PlateCarree(), facecolor="none", edgecolor="#334155", linewidth=0.95, zorder=6.2)
+    ax.add_geometries(g["borders"], ccrs.PlateCarree(), facecolor="none", edgecolor="#1e293b", linewidth=1.15, zorder=6.4)
+
+    gl = ax.gridlines(draw_labels=True, linewidth=0.45, color="#cbd5e1", alpha=0.85, linestyle="--", zorder=5.5)
     gl.top_labels = False
     gl.right_labels = False
-    gl.xlabel_style = {"size": 8.5, "color": "#94a3b8"}
-    gl.ylabel_style = {"size": 8.5, "color": "#94a3b8"}
+    gl.xlabel_style = {"size": 8.2, "color": "#475569"}
+    gl.ylabel_style = {"size": 8.2, "color": "#475569"}
 
-    for _, cname, clat, clon in CITIES:
+    for cid, cname, clat, clon in CITIES:
         short_c = cname.split("(")[0].split("/")[0].strip()
-        ax.plot(clon, clat, "o", markersize=2.8, color="#f8fafc", mec="#0f172a", mew=0.6, zorder=8)
+        dlon, dlat, ha = CITY_OFFSETS.get(cid, (0.22, 0.10, "left"))
+        ax.plot(clon, clat, "o", markersize=3.2, color="#111827", mec="#ffffff", mew=0.8, zorder=8.0)
         ax.text(
-            clon + 0.18, clat + 0.10, short_c, fontsize=7.0, color="#e2e8f0", zorder=8,
-            path_effects=[pe.withStroke(linewidth=2.0, foreground="#060912")]
+            clon + dlon, clat + dlat, short_c,
+            fontsize=7.3, fontweight="semibold", color="#111827", ha=ha, va="center", zorder=8.2,
+            path_effects=[pe.withStroke(linewidth=2.4, foreground="#ffffff", alpha=0.95)],
         )
-    return ax
 
-def save_map(fig, path, title, subtitle):
-    fig.suptitle(title, fontsize=11.8, fontweight="bold", color="#f8fafc", y=0.965)
-    fig.text(0.5, 0.924, subtitle, ha="center", fontsize=8.8, color="#94a3b8")
+    for spine in ax.spines.values():
+        spine.set_edgecolor("#334155")
+        spine.set_linewidth(0.95)
+
+    # Marca d'água discreta no canto inferior esquerdo do mapa
+    ax.text(
+        0.012, 0.014, BRAND_WATERMARK, transform=ax.transAxes,
+        fontsize=7.5, fontweight="bold", color="#334155", alpha=0.58, zorder=9.0,
+        path_effects=[pe.withStroke(linewidth=2.0, foreground="#ffffff", alpha=0.85)],
+    )
+
+    fig.canvas.draw()
+    pos = ax.get_position()
+
+    # Cabeçalho limpo estilo Sigma alinhado com a borda do mapa
+    fig.text(pos.x0, pos.y1 + 0.052, BRAND_TITLE, ha="left", va="bottom", fontsize=11.4, fontweight="bold", color="#0f172a")
+    fig.text(pos.x0, pos.y1 + 0.020, var_label, ha="left", va="bottom", fontsize=9.1, fontweight="semibold", color="#334155")
+
+    fig.text(pos.x1, pos.y1 + 0.052, f"Rodada: {fmt_sigma_utc(init_dt)}", ha="right", va="bottom", fontsize=8.8, color="#334155")
+    fig.text(
+        pos.x1, pos.y1 + 0.020,
+        f"Válido: {valid_brt:%d/%m/%Y %H:%M} BRT ({valid_utc:%H}Z)  •  F+{step:03d}h",
+        ha="right", va="bottom", fontsize=9.1, fontweight="bold", color="#0f172a",
+    )
+
+    # Barra de cores horizontal na base + blocos MIN/MAX
+    cax = fig.add_axes([pos.x0, 0.044, pos.width * 0.80, 0.022])
+    sm = ScalarMappable(norm=norm, cmap=cmap)
+    sm.set_array([])
+    cb = fig.colorbar(sm, cax=cax, orientation="horizontal", ticks=ticks, spacing="uniform", extend="max")
+    cb.outline.set_edgecolor("#475569")
+    cb.outline.set_linewidth(0.7)
+    cb.ax.tick_params(labelsize=7.8, colors="#1e293b", length=3, width=0.7, pad=2)
+    tick_labels = [f"{t:g}" for t in ticks]
+    cb.ax.set_xticklabels(tick_labels)
+
+    fig.text(pos.x1, 0.065, f"MIN: {min_str}", ha="right", va="center", fontsize=8.9, fontweight="bold", color="#111827")
+    fig.text(pos.x1, 0.041, f"MAX: {max_str}", ha="right", va="center", fontsize=8.9, fontweight="bold", color="#111827")
+
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    fig.savefig(path, dpi=120, bbox_inches="tight", facecolor="#060912")
+    fig.savefig(path, dpi=120, facecolor="#ffffff")
     plt.close(fig)
 
 
@@ -929,25 +1093,40 @@ def plot_sounding_city(data, h_sfc_grid, cid, cname, clat, clon, step, out_dir, 
 
 
 def render_step_task(args):
-    step, npz_path, prev_npz, out_dir, init_iso, step_h = args
+    step, prev_step, npz_path, prev_npz, out_dir, init_iso, make_sounding = args
     init_dt = datetime.fromisoformat(init_iso)
     valid_utc = init_dt + timedelta(hours=step)
     valid_brt = valid_utc.astimezone(BRT)
-    sub = f"Meteo Experimental  •  Rodada {init_dt:%d/%m %H}Z  •  Válido: {valid_brt:%d/%m/%Y %H:%M} BRT ({valid_utc:%H}Z)  •  F+{step:03d}h  •  ECMWF IFS 0.25°"
+    dt_h = (step - prev_step) if (prev_step is not None and step > prev_step) else 3
 
-    data = dict(np.load(npz_path))
+    with np.load(npz_path) as d_in:
+        data = {k: d_in[k] for k in d_in.files}
+
     lat, lon, levs = data["lat"], data["lon"], data["levs"]
     LON, LAT = np.meshgrid(lon, lat)
+    in_dom = (LAT >= LAT_MIN) & (LAT <= LAT_MAX) & (LON >= LON_MIN) & (LON <= LON_MAX)
     dx = abs(float(lon[1] - lon[0]))
-    st = max(1, int(round(1.75 / dx)))
+    st = max(1, int(round(1.85 / dx)))
 
     def idx_lev(target):
         return int(np.argmin(np.abs(levs - target)))
 
+    def dom_minmax(arr, fmt="{:.1f}"):
+        vals = arr[in_dom]
+        vals = vals[np.isfinite(vals)]
+        if not vals.size:
+            return "--", "--"
+        return fmt.format(float(np.min(vals))), fmt.format(float(np.max(vals)))
+
     i850, i500, i200 = idx_lev(850), idx_lev(500), idx_lev(200)
 
     msl_hpa = gaussian_filter(data["msl"] / 100.0, sigma=1.1)
-    rain = np.maximum(data["tp_mm"] - np.load(prev_npz)["tp_mm"], 0.0) if (step > 0 and prev_npz) else data["tp_mm"]
+    if step > 0 and prev_npz:
+        with np.load(prev_npz) as prev_d:
+            rain = np.maximum(data["tp_mm"] - prev_d["tp_mm"], 0.0)
+    else:
+        rain = np.zeros_like(data["tp_mm"])
+
     u10_kt, v10_kt = data["u10"] * 1.94384, data["v10"] * 1.94384
     mucape = data["mucape"]
 
@@ -956,28 +1135,26 @@ def render_step_task(args):
     )
 
     # 1) MSLP + Chuva + Vento 10m
-    fig = plt.figure(figsize=(10.0, 8.8), facecolor="#060912")
-    ax = setup_map_ax(fig)
-    if step > 0:
-        r_lvls = [0.5, 2, 5, 10, 15, 25, 40, 60, 80, 120]
-        r_cols = ["#93c5fd", "#3b82f6", "#1d4ed8", "#22c55e", "#15803d", "#facc15", "#f97316", "#ef4444", "#a855f7", "#f0abfc"]
-        cmap_r = mcolors.ListedColormap(r_cols[:-1])
-        cmap_r.set_over(r_cols[-1])
-        norm_r = mcolors.BoundaryNorm(r_lvls, cmap_r.N)
-        cf = ax.contourf(LON, LAT, rain, levels=r_lvls, cmap=cmap_r, norm=norm_r, extend="max", alpha=0.84, zorder=2)
-        cb = fig.colorbar(cf, ax=ax, fraction=0.036, pad=0.02)
-        cb.set_label(f"Chuva {step_h}h (mm)", color="#cbd5e1", fontsize=9)
-        cb.ax.tick_params(colors="#cbd5e1", labelsize=8)
-    cs = ax.contour(LON, LAT, msl_hpa, levels=np.arange(960, 1044, 2), colors="#f8fafc", linewidths=1.0, zorder=4)
-    ax.clabel(cs, fmt="%d", fontsize=7.5, colors="#f8fafc")
-    ax.barbs(LON[::st, ::st], LAT[::st, ::st], u10_kt[::st, ::st], v10_kt[::st, ::st],
-             length=4.8, linewidth=0.65, color="#cbd5e1", zorder=5)
-    save_map(fig, os.path.join(out_dir, "maps", "mslp_prec", f"f{step:03d}.png"),
-             f"Pressão ao Nível do Mar (hPa), Chuva {step_h}h e Vento 10m", sub)
+    def draw_mslp_prec(ax):
+        if step > 0:
+            ax.contourf(LON, LAT, rain, levels=RAIN_LVLS, cmap=RAIN_CMAP, norm=RAIN_NORM, extend="max", zorder=3.0)
+        cs = ax.contour(LON, LAT, msl_hpa, levels=np.arange(960, 1044, 2), colors="#1e293b", linewidths=1.05, zorder=4.2)
+        _safe_clabel(ax, cs, fmt="%d", fontsize=7.6, color="#0f172a")
+        ax.barbs(
+            LON[::st, ::st], LAT[::st, ::st], u10_kt[::st, ::st], v10_kt[::st, ::st],
+            length=4.7, linewidth=0.6, color="#334155", zorder=4.8,
+        )
+
+    r_min, r_max = dom_minmax(rain, "{:.1f}")
+    render_sigma_ecmwf_map(
+        draw_mslp_prec,
+        os.path.join(out_dir, "maps", "mslp_prec", f"f{step:03d}.png"),
+        RAIN_CMAP, RAIN_NORM, RAIN_TICKS,
+        f"Chuva {dt_h}h [mm], Pressão MSLP [hPa] e Vento 10m [kt]",
+        init_dt, valid_brt, valid_utc, step, r_min, r_max,
+    )
 
     # 2) 500 hPa Geopotencial + Vorticidade Ciclônica (HS) + Vento
-    fig = plt.figure(figsize=(10.0, 8.8), facecolor="#060912")
-    ax = setup_map_ax(fig)
     gh500 = gaussian_filter(data["gh"][i500] / 10.0, sigma=1.0)
     u500_ms, v500_ms = data["u_pl"][i500], data["v_pl"][i500]
     R_earth = 6371000.0
@@ -987,39 +1164,50 @@ def render_step_task(args):
     dv_dx = np.gradient(v500_ms, axis=1) / (R_earth * cos_lat * dlon_rad)
     du_dy = np.gradient(u500_ms, axis=0) / (R_earth * dlat_rad)
     vort_cyc = gaussian_filter(-(dv_dx - du_dy) * 1e5, sigma=0.9)
-
-    cf = ax.contourf(LON, LAT, vort_cyc, levels=[2, 4, 6, 8, 10, 14, 18, 24], cmap="YlOrRd", extend="max", alpha=0.82, zorder=2)
-    cb = fig.colorbar(cf, ax=ax, fraction=0.036, pad=0.02)
-    cb.set_label("Vorticidade Ciclônica 500 hPa (×10⁻⁵ s⁻¹, HS)", color="#cbd5e1", fontsize=8.8)
-    cb.ax.tick_params(colors="#cbd5e1", labelsize=8)
-    cs = ax.contour(LON, LAT, gh500, levels=np.arange(510, 606, 3), colors="#f8fafc", linewidths=1.15, zorder=4)
-    ax.clabel(cs, fmt="%d", fontsize=7.8, colors="#f8fafc")
     u500_kt, v500_kt = u500_ms * 1.94384, v500_ms * 1.94384
-    ax.barbs(LON[::st, ::st], LAT[::st, ::st], u500_kt[::st, ::st], v500_kt[::st, ::st],
-             length=5.0, linewidth=0.65, color="#e2e8f0", zorder=5)
-    save_map(fig, os.path.join(out_dir, "maps", "h500_vort", f"f{step:03d}.png"),
-             "500 hPa: Altura Geopotencial (dam), Vorticidade Ciclônica e Vento", sub)
+
+    def draw_h500(ax):
+        ax.contourf(LON, LAT, vort_cyc, levels=VORT_LVLS, cmap=VORT_CMAP, norm=VORT_NORM, extend="max", zorder=3.0)
+        cs = ax.contour(LON, LAT, gh500, levels=np.arange(510, 606, 3), colors="#111827", linewidths=1.15, zorder=4.2)
+        _safe_clabel(ax, cs, fmt="%d", fontsize=7.8, color="#0f172a")
+        ax.barbs(
+            LON[::st, ::st], LAT[::st, ::st], u500_kt[::st, ::st], v500_kt[::st, ::st],
+            length=4.8, linewidth=0.6, color="#1e293b", zorder=4.8,
+        )
+
+    v_min, v_max = dom_minmax(np.maximum(vort_cyc, 0.0), "{:.1f}")
+    render_sigma_ecmwf_map(
+        draw_h500,
+        os.path.join(out_dir, "maps", "h500_vort", f"f{step:03d}.png"),
+        VORT_CMAP, VORT_NORM, VORT_TICKS,
+        "500 hPa: Vorticidade Ciclônica [×10⁻⁵ s⁻¹], Geopotencial [dam] e Vento [kt]",
+        init_dt, valid_brt, valid_utc, step, v_min, v_max,
+    )
 
     # 3) 200 hPa Jato + Geopotencial
-    fig = plt.figure(figsize=(10.0, 8.8), facecolor="#060912")
-    ax = setup_map_ax(fig)
     u200_kt, v200_kt = data["u_pl"][i200] * 1.94384, data["v_pl"][i200] * 1.94384
     spd200 = np.hypot(u200_kt, v200_kt)
     gh200 = gaussian_filter(data["gh"][i200] / 10.0, sigma=1.1)
-    cf = ax.contourf(LON, LAT, spd200, levels=[50, 65, 80, 95, 110, 125, 140, 160], cmap="plasma", extend="max", alpha=0.84, zorder=2)
-    cb = fig.colorbar(cf, ax=ax, fraction=0.036, pad=0.02)
-    cb.set_label("Velocidade do Jato 200 hPa (kt)", color="#cbd5e1", fontsize=9)
-    cb.ax.tick_params(colors="#cbd5e1", labelsize=8)
-    cs = ax.contour(LON, LAT, gh200, levels=np.arange(1100, 1280, 6), colors="#f8fafc", linewidths=1.0, zorder=4)
-    ax.clabel(cs, fmt="%d", fontsize=7.5, colors="#f8fafc")
-    ax.barbs(LON[::st, ::st], LAT[::st, ::st], u200_kt[::st, ::st], v200_kt[::st, ::st],
-             length=5.0, linewidth=0.6, color="#e2e8f0", zorder=5)
-    save_map(fig, os.path.join(out_dir, "maps", "jet200", f"f{step:03d}.png"),
-             "200 hPa: Jato de Altos Níveis (kt) e Geopotencial (dam)", sub)
+
+    def draw_jet200(ax):
+        ax.contourf(LON, LAT, spd200, levels=JET_LVLS, cmap=JET_CMAP, norm=JET_NORM, extend="max", zorder=3.0)
+        cs = ax.contour(LON, LAT, gh200, levels=np.arange(1100, 1280, 6), colors="#111827", linewidths=1.05, zorder=4.2)
+        _safe_clabel(ax, cs, fmt="%d", fontsize=7.6, color="#0f172a")
+        ax.barbs(
+            LON[::st, ::st], LAT[::st, ::st], u200_kt[::st, ::st], v200_kt[::st, ::st],
+            length=4.8, linewidth=0.6, color="#1e293b", zorder=4.8,
+        )
+
+    j2_min, j2_max = dom_minmax(spd200, "{:.0f}")
+    render_sigma_ecmwf_map(
+        draw_jet200,
+        os.path.join(out_dir, "maps", "jet200", f"f{step:03d}.png"),
+        JET_CMAP, JET_NORM, JET_TICKS,
+        "200 hPa: Jato de Altos Níveis [kt] e Altura Geopotencial [dam]",
+        init_dt, valid_brt, valid_utc, step, j2_min, j2_max,
+    )
 
     # 4) 850 hPa JBN + Theta-e
-    fig = plt.figure(figsize=(10.0, 8.8), facecolor="#060912")
-    ax = setup_map_ax(fig)
     u850_kt, v850_kt = data["u_pl"][i850] * 1.94384, data["v_pl"][i850] * 1.94384
     spd850 = np.hypot(u850_kt, v850_kt)
     t850 = data["t_pl"][i850]
@@ -1031,249 +1219,151 @@ def render_step_task(args):
     theta_e = t850 * (1000.0 / 850.0) ** (0.2854 * (1.0 - 0.28 * rm850)) * np.exp((3.376 / tl850 - 0.00254) * rm850 * 1000.0 * (1.0 + 0.81 * rm850))
     theta_e_s = gaussian_filter(theta_e, sigma=0.9)
 
-    cf = ax.contourf(LON, LAT, spd850, levels=[20, 25, 30, 35, 40, 50, 60], cmap="YlGnBu", extend="max", alpha=0.84, zorder=2)
-    cb = fig.colorbar(cf, ax=ax, fraction=0.036, pad=0.02)
-    cb.set_label("Vento 850 hPa — JBN (kt)", color="#cbd5e1", fontsize=9)
-    cb.ax.tick_params(colors="#cbd5e1", labelsize=8)
-    cs = ax.contour(LON, LAT, theta_e_s, levels=np.arange(296, 368, 4), colors="#fb923c", linewidths=1.1, zorder=4)
-    ax.clabel(cs, fmt="%dK", fontsize=7.4, colors="#fdba74")
-    ax.barbs(LON[::st, ::st], LAT[::st, ::st], u850_kt[::st, ::st], v850_kt[::st, ::st],
-             length=4.8, linewidth=0.65, color="#f8fafc", zorder=5)
-    save_map(fig, os.path.join(out_dir, "maps", "jbn850", f"f{step:03d}.png"),
-             "850 hPa: Jato de Baixos Níveis (kt) e Temperatura Potencial Equivalente (θe)", sub)
+    def draw_jbn850(ax):
+        ax.contourf(LON, LAT, spd850, levels=JBN_LVLS, cmap=JBN_CMAP, norm=JBN_NORM, extend="max", zorder=3.0)
+        cs = ax.contour(LON, LAT, theta_e_s, levels=np.arange(296, 368, 4), colors="#c2410c", linewidths=1.1, zorder=4.2)
+        _safe_clabel(ax, cs, fmt="%dK", fontsize=7.5, color="#9a3412")
+        ax.barbs(
+            LON[::st, ::st], LAT[::st, ::st], u850_kt[::st, ::st], v850_kt[::st, ::st],
+            length=4.7, linewidth=0.6, color="#1e293b", zorder=4.8,
+        )
+
+    j8_min, j8_max = dom_minmax(spd850, "{:.0f}")
+    render_sigma_ecmwf_map(
+        draw_jbn850,
+        os.path.join(out_dir, "maps", "jbn850", f"f{step:03d}.png"),
+        JBN_CMAP, JBN_NORM, JBN_TICKS,
+        "850 hPa: Jato de Baixos Níveis [kt] e Temperatura Potencial Equivalente θe [K]",
+        init_dt, valid_brt, valid_utc, step, j8_min, j8_max,
+    )
 
     # 5) MUCAPE + Shear 0-6 km
-    fig = plt.figure(figsize=(10.0, 8.8), facecolor="#060912")
-    ax = setup_map_ax(fig)
-    c_lvls = [250, 500, 1000, 1500, 2000, 2500, 3000, 4000, 5000]
-    c_cols = ["#93c5fd", "#38bdf8", "#22c55e", "#a3e635", "#facc15", "#f97316", "#ef4444", "#db2777", "#a855f7"]
-    cmap_c = mcolors.ListedColormap(c_cols[:-1])
-    cmap_c.set_over(c_cols[-1])
-    norm_c = mcolors.BoundaryNorm(c_lvls, cmap_c.N)
-    cf = ax.contourf(LON, LAT, mucape, levels=c_lvls, cmap=cmap_c, norm=norm_c, extend="max", alpha=0.84, zorder=2)
-    cb = fig.colorbar(cf, ax=ax, fraction=0.036, pad=0.02)
-    cb.set_label("MUCAPE nativo ECMWF (J/kg)", color="#cbd5e1", fontsize=9)
-    cb.ax.tick_params(colors="#cbd5e1", labelsize=8)
     shr_s = gaussian_filter(shr6_kt, sigma=0.8)
-    cs = ax.contour(LON, LAT, shr_s, levels=[30, 40, 50, 60, 75], colors="#f8fafc", linewidths=1.15, zorder=4)
-    ax.clabel(cs, fmt="%dkt", fontsize=7.6, colors="#f8fafc")
-    ax.barbs(LON[::st, ::st], LAT[::st, ::st], du6_kt[::st, ::st], dv6_kt[::st, ::st],
-             length=4.7, linewidth=0.6, color="#cbd5e1", zorder=5)
-    save_map(fig, os.path.join(out_dir, "maps", "cape_shear", f"f{step:03d}.png"),
-             "MUCAPE (J/kg) e Cisalhamento Profundo 0–6 km (contornos e vetores em kt)", sub)
+
+    def draw_cape_shear(ax):
+        ax.contourf(LON, LAT, mucape, levels=CAPE_LVLS, cmap=CAPE_CMAP, norm=CAPE_NORM, extend="max", zorder=3.0)
+        cs = ax.contour(LON, LAT, shr_s, levels=[30, 40, 50, 60, 75], colors="#0f172a", linewidths=1.2, zorder=4.2)
+        _safe_clabel(ax, cs, fmt="%dkt", fontsize=7.7, color="#0f172a")
+        ax.barbs(
+            LON[::st, ::st], LAT[::st, ::st], du6_kt[::st, ::st], dv6_kt[::st, ::st],
+            length=4.6, linewidth=0.6, color="#1e293b", zorder=4.8,
+        )
+
+    c_min, c_max = dom_minmax(mucape, "{:.0f}")
+    render_sigma_ecmwf_map(
+        draw_cape_shear,
+        os.path.join(out_dir, "maps", "cape_shear", f"f{step:03d}.png"),
+        CAPE_CMAP, CAPE_NORM, CAPE_TICKS,
+        "MUCAPE [J/kg] e Cisalhamento Profundo 0–6 km [contornos e vetores em kt]",
+        init_dt, valid_brt, valid_utc, step, c_min, c_max,
+    )
 
     # 6) SCP (HS) + SRH 0-3 km (LM)
-    fig = plt.figure(figsize=(10.0, 8.8), facecolor="#060912")
-    ax = setup_map_ax(fig)
     scp_s = gaussian_filter(scp_hs, sigma=0.7)
-    cf = ax.contourf(LON, LAT, scp_s, levels=[0.5, 1, 2, 4, 6, 8, 12, 16], cmap="inferno", extend="max", alpha=0.86, zorder=2)
-    cb = fig.colorbar(cf, ax=ax, fraction=0.036, pad=0.02)
-    cb.set_label("Supercell Composite Parameter — SCP (HS)", color="#cbd5e1", fontsize=9)
-    cb.ax.tick_params(colors="#cbd5e1", labelsize=8)
     srh_cyc = gaussian_filter(np.maximum(-srh3_lm, 0.0), sigma=0.9)
-    cs = ax.contour(LON, LAT, srh_cyc, levels=[100, 150, 200, 300, 400], colors="#38bdf8", linewidths=1.1, zorder=4)
-    ax.clabel(cs, fmt="-%d", fontsize=7.6, colors="#7dd3fc")
-    save_map(fig, os.path.join(out_dir, "maps", "scp_srh", f"f{step:03d}.png"),
-             "SCP (Hemisfério Sul) e SRH 0–3 km Ciclônica (Bunkers LM, contornos em m²/s²)", sub)
 
-    # Sondagens das 12 cidades
-    for cid, cname, clat, clon in CITIES:
-        plot_sounding_city(data, h_sfc, cid, cname, clat, clon, step, out_dir, valid_brt, valid_utc)
+    def draw_scp_srh(ax):
+        ax.contourf(LON, LAT, scp_s, levels=SCP_LVLS, cmap=SCP_CMAP, norm=SCP_NORM, extend="max", zorder=3.0)
+        cs = ax.contour(LON, LAT, srh_cyc, levels=[100, 150, 200, 300, 400], colors="#1d4ed8", linewidths=1.15, zorder=4.2)
+        _safe_clabel(ax, cs, fmt="-%d", fontsize=7.7, color="#1e3a8a")
+
+    s_min, s_max = dom_minmax(scp_s, "{:.1f}")
+    render_sigma_ecmwf_map(
+        draw_scp_srh,
+        os.path.join(out_dir, "maps", "scp_srh", f"f{step:03d}.png"),
+        SCP_CMAP, SCP_NORM, SCP_TICKS,
+        "SCP (Hemisfério Sul) e SRH 0–3 km Ciclônica [Bunkers LM, contornos em m²/s²]",
+        init_dt, valid_brt, valid_utc, step, s_min, s_max,
+    )
+
+    # Sondagens das 12 cidades (a cada 6h para manter desempenho e tamanho enxuto)
+    if make_sounding:
+        for cid, cname, clat, clon in CITIES:
+            plot_sounding_city(data, h_sfc, cid, cname, clat, clon, step, out_dir, valid_brt, valid_utc)
 
     return step
 
 
-def write_site(out_dir, init_dt, steps):
-    dias = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]
+def gerar_mp4_var(var_id, steps, out_dir):
+    if not shutil.which("ffmpeg"):
+        print(f"[AVISO] ffmpeg não encontrado; pulando MP4 de {var_id}.", flush=True)
+        return None
     frames = []
+    for st in steps:
+        fp = os.path.abspath(os.path.join(out_dir, "maps", var_id, f"f{st:03d}.png"))
+        if os.path.exists(fp):
+            frames.append(fp)
+    if len(frames) < 2:
+        return None
+
+    list_path = f"/tmp/ecmwf_concat_{var_id}.txt"
+    with open(list_path, "w", encoding="utf-8") as f:
+        for i, fp in enumerate(frames):
+            dur = 1.0 if i == len(frames) - 1 else 0.40
+            f.write(f"file '{fp}'\n")
+            f.write(f"duration {dur:.2f}\n")
+        f.write(f"file '{frames[-1]}'\n")
+
+    out_mp4 = os.path.join(out_dir, "maps", f"{var_id}.mp4")
+    cmd = [
+        "ffmpeg", "-y",
+        "-f", "concat", "-safe", "0", "-i", list_path,
+        "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", "-crf", "23", "-r", "24",
+        out_mp4,
+    ]
+    res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        os.remove(list_path)
+    except OSError:
+        pass
+    if res.returncode != 0 or not os.path.exists(out_mp4) or os.path.getsize(out_mp4) < 1000:
+        print(f"[AVISO] Erro ffmpeg em {var_id}: {res.stderr[-300:]}", flush=True)
+        return None
+    return f"maps/{var_id}.mp4"
+
+
+def write_site(out_dir, init_dt, steps, mp4_map, sound_steps_set):
+    updated_brt = datetime.now(BRT).strftime("%d/%m/%Y %H:%M BRT")
+    step_objs = []
     for st in steps:
         v_utc = init_dt + timedelta(hours=st)
         v_brt = v_utc.astimezone(BRT)
-        frames.append({
-            "step": st,
-            "file": f"f{st:03d}.png",
-            "label": f"{dias[v_brt.weekday()]} {v_brt:%d/%m %H}h",
-            "short": f"{dias[v_brt.weekday()]} {v_brt:%H}h",
+        step_objs.append({
+            "idx": st,
+            "code": f"f{st:03d}",
+            "brt": f"{DIAS_PT[v_brt.weekday()]} {v_brt:%d/%m %H:%M} BRT",
             "utc": f"{v_utc:%d/%m %H}Z",
+            "has_sounding": (st in sound_steps_set),
         })
 
     meta = {
-        "model": "ECMWF IFS (0.25°)",
-        "init_utc": init_dt.strftime("%d/%m/%Y %H:%MZ"),
-        "init_brt": init_dt.astimezone(BRT).strftime("%d/%m/%Y %H:%M BRT"),
-        "generated_brt": datetime.now(BRT).strftime("%d/%m/%Y %H:%M BRT"),
-        "maps": [{"id": mid, "name": mname} for mid, mname in MAP_DEFS],
-        "cities": [{"id": cid, "name": cname} for cid, cname, _, _ in CITIES],
-        "frames": frames,
+        "model": "ECMWF IFS 0.25°",
+        "cycle_utc": init_dt.strftime("%d/%m/%Y %HZ"),
+        "updated_brt": updated_brt,
+        "disclaimer": "Produto experimental baseado nos dados abertos ECMWF IFS 0.25° (CC-BY-4.0). Não substitui alertas oficiais da Defesa Civil ou órgãos meteorológicos.",
+        "variables": [
+            {"id": vid, "name": vname, "mp4": mp4_map.get(vid)}
+            for vid, vname in MAP_DEFS
+        ],
+        "cities": [
+            {"id": cid, "name": cname}
+            for cid, cname, _, _ in CITIES
+        ],
+        "steps": step_objs,
     }
-    with open(os.path.join(out_dir, "data.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out_dir, "metadata.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
 
-    html = '''<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meteo Experimental — ECMWF IFS</title>
-<style>
-  :root { --bg:#060912; --panel:#0f172a; --border:#1e293b; --accent:#38bdf8; --text:#f1f5f9; --muted:#94a3b8; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
-  header { background:var(--panel); border-bottom:1px solid var(--border); padding:10px 16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
-  .brand { font-weight:800; font-size:1.05rem; color:#fff; letter-spacing:.2px; }
-  .brand span { color:var(--accent); }
-  .meta { font-size:.82rem; color:var(--muted); }
-  .controls { max-width:1280px; margin:12px auto 0; padding:0 12px; display:flex; flex-direction:column; gap:10px; }
-  .tabs, .cities { display:flex; flex-wrap:wrap; gap:6px; }
-  button.pill { background:var(--panel); color:#cbd5e1; border:1px solid var(--border); border-radius:8px; padding:7px 11px; cursor:pointer; font-size:.82rem; font-weight:600; transition:.15s; }
-  button.pill:hover { border-color:var(--accent); color:#fff; }
-  button.pill.active { background:#0284c7; border-color:#38bdf8; color:#fff; }
-  .bar { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
-  .bar input[type=range] { flex:1; min-width:180px; accent-color:var(--accent); }
-  .time-badge { font-weight:700; font-size:.9rem; color:#38bdf8; min-width:165px; text-align:center; }
-  .strip { display:flex; overflow-x:auto; gap:4px; padding-bottom:4px; }
-  .step-btn { background:#0b1220; border:1px solid var(--border); color:var(--muted); border-radius:6px; padding:4px 7px; font-size:.72rem; cursor:pointer; white-space:nowrap; }
-  .step-btn.active { background:#0284c7; color:#fff; border-color:#38bdf8; font-weight:700; }
-  main { max-width:1280px; margin:10px auto 24px; padding:0 12px; text-align:center; }
-  .stage { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:8px; min-height:360px; display:flex; align-items:center; justify-content:center; }
-  .stage img { max-width:100%; height:auto; border-radius:8px; display:block; }
-  .hint { margin-top:8px; font-size:.76rem; color:var(--muted); }
-</style>
-</head>
-<body>
-<header>
-  <div class="brand">Meteo Experimental <span>• ECMWF IFS</span></div>
-  <div class="meta" id="meta">Carregando rodada...</div>
-</header>
-
-<div class="controls">
-  <div class="tabs" id="tabs"></div>
-  <div class="cities" id="cities" style="display:none;"></div>
-  <div class="bar">
-    <button class="pill" id="prev">◀</button>
-    <button class="pill" id="play">▶ Loop</button>
-    <button class="pill" id="next">▶</button>
-    <input type="range" id="slider" min="0" max="0" value="0">
-    <div class="time-badge" id="tbadge">--</div>
-  </div>
-  <div class="strip" id="strip"></div>
-</div>
-
-<main>
-  <div class="stage"><img id="viewer" alt="Mapa meteorológico"></div>
-  <div class="hint">Dica: use as setas ◀ ▶ do teclado para avançar ou voltar no tempo • Espaço inicia/pausa o loop.</div>
-</main>
-
-<script>
-let DATA = null, mode = "map", activeMap = "", activeCity = "", idx = 0, timer = null;
-
-async function init() {
-  const res = await fetch("data.json?t=" + Date.now());
-  DATA = await res.json();
-  document.getElementById("meta").textContent =
-    `${DATA.model}  |  Rodada: ${DATA.init_utc} (${DATA.init_brt})  |  Atualizado: ${DATA.generated_brt}`;
-
-  activeMap = DATA.maps[0].id;
-  activeCity = DATA.cities[0].id;
-
-  const tabs = document.getElementById("tabs");
-  DATA.maps.forEach(m => {
-    const b = document.createElement("button");
-    b.className = "pill";
-    b.textContent = m.name;
-    b.dataset.id = m.id;
-    b.onclick = () => { mode = "map"; activeMap = m.id; refreshUI(); };
-    tabs.appendChild(b);
-  });
-  const bs = document.createElement("button");
-  bs.className = "pill";
-  bs.textContent = "Sondagens + Hodógrafo";
-  bs.dataset.id = "__sounding__";
-  bs.onclick = () => { mode = "sounding"; refreshUI(); };
-  tabs.appendChild(bs);
-
-  const cities = document.getElementById("cities");
-  DATA.cities.forEach(c => {
-    const b = document.createElement("button");
-    b.className = "pill";
-    b.textContent = c.name;
-    b.dataset.id = c.id;
-    b.onclick = () => { activeCity = c.id; refreshUI(); };
-    cities.appendChild(b);
-  });
-
-  const slider = document.getElementById("slider");
-  slider.max = DATA.frames.length - 1;
-  slider.oninput = e => { idx = +e.target.value; renderFrame(); };
-
-  const strip = document.getElementById("strip");
-  DATA.frames.forEach((f, i) => {
-    const b = document.createElement("button");
-    b.className = "step-btn";
-    b.textContent = f.short;
-    b.onclick = () => { idx = i; renderFrame(); };
-    strip.appendChild(b);
-  });
-
-  document.getElementById("prev").onclick = () => stepBy(-1);
-  document.getElementById("next").onclick = () => stepBy(1);
-  document.getElementById("play").onclick = togglePlay;
-
-  window.addEventListener("keydown", e => {
-    if (e.key === "ArrowRight") stepBy(1);
-    else if (e.key === "ArrowLeft") stepBy(-1);
-    else if (e.key === " ") { e.preventDefault(); togglePlay(); }
-  });
-
-  refreshUI();
-}
-
-function stepBy(d) {
-  idx = (idx + d + DATA.frames.length) % DATA.frames.length;
-  renderFrame();
-}
-
-function togglePlay() {
-  const btn = document.getElementById("play");
-  if (timer) { clearInterval(timer); timer = null; btn.textContent = "▶ Loop"; }
-  else { btn.textContent = "⏸ Pausar"; timer = setInterval(() => stepBy(1), 650); }
-}
-
-function refreshUI() {
-  document.querySelectorAll("#tabs .pill").forEach(b => {
-    b.classList.toggle("active", mode === "map" ? b.dataset.id === activeMap : b.dataset.id === "__sounding__");
-  });
-  const cdiv = document.getElementById("cities");
-  cdiv.style.display = mode === "sounding" ? "flex" : "none";
-  document.querySelectorAll("#cities .pill").forEach(b => {
-    b.classList.toggle("active", b.dataset.id === activeCity);
-  });
-  renderFrame();
-}
-
-function renderFrame() {
-  const f = DATA.frames[idx];
-  document.getElementById("slider").value = idx;
-  document.getElementById("tbadge").textContent = `${f.label} (+${f.step}h)`;
-  document.querySelectorAll("#strip .step-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
-  const src = mode === "map"
-    ? `maps/${activeMap}/${f.file}`
-    : `soundings/${activeCity}/${f.file}`;
-  document.getElementById("viewer").src = src;
-}
-
-init();
-</script>
-</body>
-</html>'''
-    with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
-        f.write(html)
+    tpl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index_template.html")
+    shutil.copyfile(tpl, os.path.join(out_dir, "index.html"))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=7, choices=[5, 6, 7])
-    ap.add_argument("--step", type=int, default=6, choices=[3, 6])
+    ap.add_argument("--step", type=int, default=3, choices=[3, 6])
     ap.add_argument("--cycle", default="auto", choices=["auto", "00", "12"])
     ap.add_argument("--out", default="site")
     ap.add_argument("--workers", type=int, default=4)
@@ -1281,8 +1371,7 @@ def main():
 
     max_step = args.days * 24
     if args.step == 3 and max_step > 144:
-        print("[Aviso] Passo 3h no ECMWF vai até 144h (6 dias); a usar passo 6h para 7 dias.")
-        args.step = 6
+        print("[ECMWF] Passo 3h de 0h a 144h (6 dias) + passo 6h de 150h a 168h (dia 7).", flush=True)
 
     cache_dir = "/tmp/ecmwf_meteo_exp"
     if os.path.exists(args.out):
@@ -1292,20 +1381,31 @@ def main():
     print("[Mapas] A pré-carregar geometrias Cartopy...", flush=True)
     get_geoms()
     init_dt, step_files = download_and_cache(args.cycle, max_step, args.step, cache_dir, args.workers)
-    tasks = [
-        (st, p, step_files[i - 1][1] if i > 0 else None, args.out, init_dt.isoformat(), args.step)
-        for i, (st, p) in enumerate(step_files)
-    ]
 
-    print(f"[Render] A gerar mapas + sondagens para {len(tasks)} horários em {args.workers} núcleos...", flush=True)
+    sound_steps_set = {st for st, _ in step_files if st % 6 == 0}
+    tasks = []
+    for i, (st, npz_p) in enumerate(step_files):
+        prev_st, prev_p = step_files[i - 1] if i > 0 else (None, None)
+        tasks.append((st, prev_st, npz_p, prev_p, args.out, init_dt.isoformat(), st in sound_steps_set))
+
+    print(f"[Render] A gerar mapas (3h) e sondagens (6h) para {len(tasks)} horários em {args.workers} núcleos...", flush=True)
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as ex:
         for done_step in ex.map(render_step_task, tasks):
             print(f"  ✓ f{done_step:03d} renderizado", flush=True)
 
     steps = [st for st, _ in step_files]
-    write_site(args.out, init_dt, steps)
+    print("[Vídeo] A gerar animações MP4...", flush=True)
+    mp4_map = {}
+    for vid, _ in MAP_DEFS:
+        mp4_rel = gerar_mp4_var(vid, steps, args.out)
+        if mp4_rel:
+            mp4_map[vid] = mp4_rel
+            print(f"  ✓ {mp4_rel} pronto", flush=True)
+
+    write_site(args.out, init_dt, steps, mp4_map, sound_steps_set)
     shutil.rmtree(cache_dir, ignore_errors=True)
-    print(f"[OK] Site gerado em {args.out}/ ({len(steps)} quadros).")
+    print(f"[OK] Site gerado em {args.out}/ ({len(steps)} quadros, {len(mp4_map)} vídeos MP4).", flush=True)
+
 
 if __name__ == "__main__":
     main()

@@ -13,7 +13,7 @@ on:
       step:
         description: 'Intervalo entre quadros (horas)'
         type: choice
-        default: '6'
+        default: '3'
         options: ['6', '3']
       cycle:
         description: 'Ciclo UTC'
@@ -27,7 +27,7 @@ permissions:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -38,7 +38,7 @@ jobs:
       - name: Instalar bibliotecas nativas (eccodes / geos / proj)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libeccodes0 libgeos-dev libproj-dev proj-data proj-bin
+          sudo apt-get install -y ffmpeg libeccodes0 libgeos-dev libproj-dev proj-data proj-bin
 
       - name: Instalar pacotes Python
         run: pip install -r requirements.txt
@@ -47,7 +47,7 @@ jobs:
         run: |
           python3 scripts/run_ecmwf.py \
             --days "${{ inputs.days || '7' }}" \
-            --step "${{ inputs.step || '6' }}" \
+            --step "${{ inputs.step || '3' }}" \
             --cycle "${{ inputs.cycle || 'auto' }}" \
             --out site \
             --workers 4
