@@ -125,51 +125,228 @@ def extract_grib_dict(path):
     return out
 
 
-def fetch_with_mirrors(req, target, sources, timeout_s=75):
-    signal.signal(signal.SIGALRM, _on_alarm)
-    last_err = None
-    for src in sources:
-        if os.path.exists(target):
-            try:
-                os.remove(target)
-            except OSError:
-                pass
-        signal.alarm(timeout_s)
+import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timedelta, timezone
+import requests
+
+ECMWF_MIRRORS = (
+    ("google", "https://storage.googleapis.com/ecmwf-open-data"),
+    ("azure",  "https://ai4edataeuwest.blob.core.windows.net/ecmwf"),
+    ("aws",    "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com"),
+    ("ecmwf",  "https://data.ecmwf.int/forecasts"),
+)
+
+_HTTP_HEADERS = {"User-Agent": "meteo-experimental/1.0"}
+_MIRROR_LOCK = threading.Lock()
+_MIRROR_FAILS = {}
+
+
+def _ecmwf_url(base, date_str, hh_str, step, ext):
+    return f"{base}/{date_str}/{hh_str}z/ifs/0p25/oper/{date_str}{hh_str}0000-{step}h-oper-fc.{ext}"
+
+
+def _record_mirror_fail(name):
+    with _MIRROR_LOCK:
+        _MIRROR_FAILS[name] = _MIRROR_FAILS.get(name, 0) + 1
+
+
+def _record_mirror_ok(name):
+    with _MIRROR_LOCK:
+        _MIRROR_FAILS[name] = 0
+
+
+def _ordered_mirrors(preferred=None):
+    with _MIRROR_LOCK:
+        healthy = [(n, u) for n, u in ECMWF_MIRRORS if _MIRROR_FAILS.get(n, 0) < 3]
+    if not healthy:
+        healthy = list(ECMWF_MIRRORS)
+    if preferred:
+        healthy.sort(key=lambda x: 0 if x[0] == preferred else 1)
+    return healthy
+
+
+def _parse_index(text):
+    entries = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
         try:
-            Client(source=src, model="ifs", resol="0p25").retrieve(**req, target=target)
-            signal.alarm(0)
-            return src
-        except (Exception, MirrorTimeout) as exc:
-            signal.alarm(0)
-            print(f"    [Aviso] Espelho {src} lento/erro ({exc}); a mudar de espelho...", flush=True)
-            last_err = exc
-    raise RuntimeError(f"Falha em todos os espelhos para {target}: {last_err}")
+            entries.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return entries
 
 
-def download_step_worker(args):
-    step, date_str, time_int, pref_src, cache_dir = args
+def _select_index_entries(entries, levtype, params, levels=None):
+    wanted_params = {str(x) for x in params}
+    wanted_levels = {str(x) for x in levels} if levels is not None else None
+    selected = []
+    seen = set()
+    for e in entries:
+        if e.get("levtype") != levtype:
+            continue
+        if e.get("stream") not in (None, "oper"):
+            continue
+        if e.get("type") not in (None, "fc"):
+            continue
+        par = str(e.get("param", ""))
+        if par not in wanted_params:
+            continue
+        lev = str(e.get("levelist", "")) if wanted_levels is not None else ""
+        if wanted_levels is not None and lev not in wanted_levels:
+            continue
+        if "_offset" not in e or "_length" not in e:
+            continue
+        key = (par, lev)
+        if key in seen:
+            continue
+        seen.add(key)
+        selected.append((int(e["_offset"]), int(e["_length"]), par, lev))
+    selected.sort(key=lambda x: x[0])
+    return selected
+
+
+def _group_ranges(selected, max_gap=262144, max_group_bytes=12 * 1024 * 1024):
+    groups = []
+    for off, length, par, lev in selected:
+        end = off + length
+        if not groups:
+            groups.append([off, end, [(off, length)]])
+        else:
+            g_start, g_end, items = groups[-1]
+            if off <= g_end + max_gap and (end - g_start) <= max_group_bytes:
+                groups[-1][1] = max(g_end, end)
+                items.append((off, length))
+            else:
+                groups.append([off, end, [(off, length)]])
+    return groups
+
+
+def _fetch_range_bytes(session, url, start, end, max_secs=35.0, min_bps=30000.0):
+    expected = end - start
+    headers = dict(_HTTP_HEADERS)
+    headers["Range"] = f"bytes={start}-{end - 1}"
+    t0 = time.monotonic()
+    with session.get(url, headers=headers, stream=True, timeout=(8, 15)) as r:
+        if r.status_code != 206:
+            raise RuntimeError(f"HTTP {r.status_code} (esperava 206)")
+        buf = bytearray()
+        for chunk in r.iter_content(chunk_size=65536):
+            if not chunk:
+                continue
+            buf.extend(chunk)
+            elapsed = time.monotonic() - t0
+            if elapsed > max_secs:
+                raise RuntimeError(f"Tempo limite {elapsed:.1f}s excedido")
+            if elapsed > 6.0 and (len(buf) / elapsed) < min_bps:
+                raise RuntimeError(f"Taxa baixa ({len(buf) / elapsed / 1024:.1f} kB/s)")
+    if len(buf) != expected:
+        raise RuntimeError(f"Bloco incompleto ({len(buf)}/{expected})")
+    return bytes(buf)
+
+
+def _find_latest_cycle(cycle_opt, max_step):
+    now = datetime.now(timezone.utc)
+    candidates = []
+    for back_h in range(0, 54, 6):
+        dt = (now - timedelta(hours=back_h)).replace(minute=0, second=0, microsecond=0)
+        if dt.hour not in (0, 12):
+            continue
+        if cycle_opt in ("00", "12") and dt.hour != int(cycle_opt):
+            continue
+        if dt not in candidates:
+            candidates.append(dt)
+
+    status_log = []
+    session = requests.Session()
+    session.headers.update(_HTTP_HEADERS)
+
+    for dt in candidates:
+        date_str = dt.strftime("%Y%m%d")
+        hh_str = f"{dt.hour:02d}"
+        for name, base in ECMWF_MIRRORS:
+            idx_max = _ecmwf_url(base, date_str, hh_str, max_step, "index")
+            idx_0 = _ecmwf_url(base, date_str, hh_str, 0, "index")
+            try:
+                r = session.get(idx_max, timeout=(6, 10))
+                if r.status_code != 200:
+                    status_log.append(f"{date_str} {hh_str}Z [{name}]: HTTP {r.status_code}")
+                    continue
+                entries = _parse_index(r.text)
+                has_sfc = any(e.get("levtype") == "sfc" for e in entries)
+                has_pl = any(e.get("levtype") == "pl" for e in entries)
+                if not (has_sfc and has_pl):
+                    status_log.append(f"{date_str} {hh_str}Z [{name}]: index incompleto")
+                    continue
+                r0 = session.get(idx_0, timeout=(6, 10))
+                if r0.status_code != 200:
+                    status_log.append(f"{date_str} {hh_str}Z [{name}]: f000 HTTP {r0.status_code}")
+                    continue
+                print(f"[ECMWF-HTTP] Ciclo completo encontrado: {date_str} {hh_str}Z via {name}", flush=True)
+                return dt, name
+            except Exception as exc:
+                status_log.append(f"{date_str} {hh_str}Z [{name}]: {exc}")
+
+    detalhe = "\n  ".join(status_log[:20])
+    raise RuntimeError(f"Nenhum espelho ECMWF respondeu com ciclo completo:\n  {detalhe}")
+
+
+def _download_step_gribs(step, date_str, hh_str, preferred_src, cache_dir):
     sfc_grib = os.path.join(cache_dir, f"sfc_{step:03d}.grib2")
     pl_grib = os.path.join(cache_dir, f"pl_{step:03d}.grib2")
-
     sfc_params = list(SFC_PARAMS_BASE) + (["tp"] if step > 0 else [])
-    req_sfc = {
-        "date": date_str, "time": time_int, "type": "fc",
-        "step": step, "levtype": "sfc", "param": sfc_params,
-    }
-    req_pl = {
-        "date": date_str, "time": time_int, "type": "fc",
-        "step": step, "levtype": "pl", "levelist": PL_LEVELS, "param": PL_PARAMS,
-    }
 
-    sources = [pref_src] + [m for m in MIRRORS if m != pref_src]
-    used_sfc = fetch_with_mirrors(req_sfc, sfc_grib, sources, timeout_s=60)
-    sources_pl = [used_sfc] + [m for m in sources if m != used_sfc]
-    used_pl = fetch_with_mirrors(req_pl, pl_grib, sources_pl, timeout_s=75)
+    session = requests.Session()
+    session.headers.update(_HTTP_HEADERS)
+    last_errors = []
 
+    for name, base in _ordered_mirrors(preferred_src):
+        idx_url = _ecmwf_url(base, date_str, hh_str, step, "index")
+        grib_url = _ecmwf_url(base, date_str, hh_str, step, "grib2")
+        try:
+            ri = session.get(idx_url, timeout=(6, 12))
+            if ri.status_code != 200:
+                raise RuntimeError(f"index HTTP {ri.status_code}")
+            entries = _parse_index(ri.text)
+            sel_sfc = _select_index_entries(entries, "sfc", sfc_params)
+            sel_pl = _select_index_entries(entries, "pl", PL_PARAMS, PL_LEVELS)
+            if not sel_sfc or not sel_pl:
+                raise RuntimeError(f"campos ausentes no index (sfc={len(sel_sfc)}, pl={len(sel_pl)})")
+
+            for out_path, sel in ((sfc_grib, sel_sfc), (pl_grib, sel_pl)):
+                groups = _group_ranges(sel)
+                with open(out_path, "wb") as fout:
+                    for g_start, g_end, items in groups:
+                        blob = _fetch_range_bytes(session, grib_url, g_start, g_end)
+                        for off, length in items:
+                            fout.write(blob[off - g_start : off - g_start + length])
+
+            _record_mirror_ok(name)
+            return step, sfc_grib, pl_grib, name
+        except Exception as exc:
+            _record_mirror_fail(name)
+            last_errors.append(f"{name}: {exc}")
+            print(f"  [Aviso] f{step:03d} falhou em {name} ({exc}); trocando espelho...", flush=True)
+            for tmp_p in (sfc_grib, pl_grib):
+                if os.path.exists(tmp_p):
+                    try:
+                        os.remove(tmp_p)
+                    except OSError:
+                        pass
+
+    raise RuntimeError(f"f{step:03d} falhou em todos os espelhos: {' | '.join(last_errors)}")
+
+
+def _gribs_to_npz(step, sfc_grib, pl_grib, cache_dir):
     sfc = extract_grib_dict(sfc_grib)
     pl = extract_grib_dict(pl_grib)
-    os.remove(sfc_grib)
-    os.remove(pl_grib)
+    for tmp_p in (sfc_grib, pl_grib):
+        if os.path.exists(tmp_p):
+            os.remove(tmp_p)
 
     lat, lon, msl = sfc["msl"]
     sp = sfc["sp"][2]
@@ -194,34 +371,37 @@ def download_step_worker(args):
         mucape=mucape, tp_mm=tp_mm,
         gh=gh, t_pl=t_pl, q_pl=q_pl, u_pl=u_pl, v_pl=v_pl,
     )
-    return step, npz_path, used_pl
+    return npz_path
 
 
 def download_and_cache(cycle_opt, max_step, step_h, cache_dir, workers=4):
     os.makedirs(cache_dir, exist_ok=True)
-    latest_req = {"type": "fc", "step": max_step, "param": "msl", "levtype": "sfc"}
-    if cycle_opt in ("00", "12"):
-        latest_req["time"] = int(cycle_opt)
-
-    init_dt, src = get_latest_with_mirrors(latest_req)
-    init_dt = init_dt.replace(tzinfo=timezone.utc)
+    init_dt, active_src = _find_latest_cycle(cycle_opt, max_step)
     date_str = init_dt.strftime("%Y%m%d")
-    time_int = init_dt.hour
-    print(f"[ECMWF] Espelho inicial={src} | 0.25° | Ciclo={date_str} {time_int:02d}Z | 0..{max_step}h (passo {step_h}h)", flush=True)
-
+    hh_str = f"{init_dt.hour:02d}"
     steps = list(range(0, max_step + 1, step_h))
 
-    # Primeiro valida o espelho mais rápido no f000
-    s0, p0, active_src = download_step_worker((steps[0], date_str, time_int, src, cache_dir))
-    print(f"  -> f{s0:03d} descarregado via {active_src}", flush=True)
-    step_files = [(s0, p0)]
+    print(f"[ECMWF-HTTP] 0.25° | Ciclo={date_str} {hh_str}Z | 0..{max_step}h (passo {step_h}h) | sem multiurl", flush=True)
 
-    # Descarrega os restantes com 2 processos para evitar bloqueio 503
-    dl_tasks = [(st, date_str, time_int, active_src, cache_dir) for st in steps[1:]]
-    with concurrent.futures.ProcessPoolExecutor(max_workers=min(workers, 2)) as ex:
-        for st, npz_path, used_src in ex.map(download_step_worker, dl_tasks):
-            print(f"  -> f{st:03d} descarregado via {used_src}", flush=True)
-            step_files.append((st, npz_path))
+    # Valida velocidade real no f000 antes de baixar o restante
+    s0, sfc0, pl0, active_src = _download_step_gribs(steps[0], date_str, hh_str, active_src, cache_dir)
+    npz0 = _gribs_to_npz(s0, sfc0, pl0, cache_dir)
+    print(f"  -> f{s0:03d} OK via {active_src}", flush=True)
+    step_files = [(s0, npz0)]
+
+    # Baixa os demais com 2 threads (compartilha disjuntor) e extrai GRIB na thread principal
+    dl_workers = max(1, min(int(workers), 2))
+    with ThreadPoolExecutor(max_workers=dl_workers) as ex:
+        futs = [
+            ex.submit(_download_step_gribs, st, date_str, hh_str, active_src, cache_dir)
+            for st in steps[1:]
+        ]
+        for fut in as_completed(futs):
+            st, sfc_p, pl_p, used_src = fut.result()
+            npz_p = _gribs_to_npz(st, sfc_p, pl_p, cache_dir)
+            active_src = used_src
+            print(f"  -> f{st:03d} OK via {used_src}", flush=True)
+            step_files.append((st, npz_p))
 
     step_files.sort(key=lambda x: x[0])
     return init_dt, step_files
