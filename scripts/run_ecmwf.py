@@ -251,15 +251,14 @@ def _fetch_range_bytes(session, url, start, end, max_secs=35.0, min_bps=30000.0)
 
 def _find_latest_cycle(cycle_opt, max_step):
     now = datetime.now(timezone.utc)
+    base_dt = now.replace(minute=0, second=0, microsecond=0)
+    base_dt = base_dt - timedelta(hours=base_dt.hour % 12)
     candidates = []
-    for back_h in range(0, 54, 6):
-        dt = (now - timedelta(hours=back_h)).replace(minute=0, second=0, microsecond=0)
-        if dt.hour not in (0, 12):
-            continue
+    for k in range(0, 6):
+        dt = base_dt - timedelta(hours=12 * k)
         if cycle_opt in ("00", "12") and dt.hour != int(cycle_opt):
             continue
-        if dt not in candidates:
-            candidates.append(dt)
+        candidates.append(dt)
 
     status_log = []
     session = requests.Session()
