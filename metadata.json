@@ -1,0 +1,461 @@
+{
+  "model": "ECMWF IFS 0.25°",
+  "cycle_utc": "21/12/2026 12Z",
+  "updated_brt": "21/12/2026 19:06 BRT",
+  "disclaimer": "Produto experimental baseado nos dados abertos ECMWF IFS 0.25° (CC-BY-4.0). Não substitui alertas oficiais da Defesa Civil ou órgãos meteorológicos.",
+  "variables": [
+    {
+      "id": "mslp_prec",
+      "name": "MSLP + Chuva",
+      "mp4": "maps/mslp_prec.mp4"
+    },
+    {
+      "id": "h500_vort",
+      "name": "500 hPa Cavado & Vort",
+      "mp4": "maps/h500_vort.mp4"
+    },
+    {
+      "id": "jet200",
+      "name": "200 hPa Jato",
+      "mp4": "maps/jet200.mp4"
+    },
+    {
+      "id": "jbn850",
+      "name": "850 hPa JBN & θe",
+      "mp4": "maps/jbn850.mp4"
+    },
+    {
+      "id": "cape_shear",
+      "name": "MUCAPE + Shear 0–6km",
+      "mp4": "maps/cape_shear.mp4"
+    },
+    {
+      "id": "scp_srh",
+      "name": "SCP (HS) + SRH 0–3km",
+      "mp4": "maps/scp_srh.mp4"
+    }
+  ],
+  "cities": [
+    {
+      "id": "laguna",
+      "name": "Laguna (SC)"
+    },
+    {
+      "id": "chapeco",
+      "name": "Chapecó (SC)"
+    },
+    {
+      "id": "florianopolis",
+      "name": "Florianópolis (SC)"
+    },
+    {
+      "id": "curitiba",
+      "name": "Curitiba (PR)"
+    },
+    {
+      "id": "cascavel",
+      "name": "Cascavel / Oeste (PR)"
+    },
+    {
+      "id": "porto_alegre",
+      "name": "Porto Alegre (RS)"
+    },
+    {
+      "id": "sao_paulo",
+      "name": "São Paulo (SP)"
+    },
+    {
+      "id": "campo_grande",
+      "name": "Campo Grande (MS)"
+    },
+    {
+      "id": "belo_horizonte",
+      "name": "Belo Horizonte (MG)"
+    },
+    {
+      "id": "rio_de_janeiro",
+      "name": "Rio de Janeiro (RJ)"
+    },
+    {
+      "id": "vitoria",
+      "name": "Vitória (ES)"
+    },
+    {
+      "id": "goiania_df",
+      "name": "Goiânia / DF"
+    }
+  ],
+  "steps": [
+    {
+      "idx": 0,
+      "code": "f000",
+      "brt": "Seg 21/12 09:00 BRT",
+      "utc": "21/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 3,
+      "code": "f003",
+      "brt": "Seg 21/12 12:00 BRT",
+      "utc": "21/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 6,
+      "code": "f006",
+      "brt": "Seg 21/12 15:00 BRT",
+      "utc": "21/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 9,
+      "code": "f009",
+      "brt": "Seg 21/12 18:00 BRT",
+      "utc": "21/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 12,
+      "code": "f012",
+      "brt": "Seg 21/12 21:00 BRT",
+      "utc": "22/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 15,
+      "code": "f015",
+      "brt": "Ter 22/12 00:00 BRT",
+      "utc": "22/12 03Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 18,
+      "code": "f018",
+      "brt": "Ter 22/12 03:00 BRT",
+      "utc": "22/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 21,
+      "code": "f021",
+      "brt": "Ter 22/12 06:00 BRT",
+      "utc": "22/12 09Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 24,
+      "code": "f024",
+      "brt": "Ter 22/12 09:00 BRT",
+      "utc": "22/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 27,
+      "code": "f027",
+      "brt": "Ter 22/12 12:00 BRT",
+      "utc": "22/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 30,
+      "code": "f030",
+      "brt": "Ter 22/12 15:00 BRT",
+      "utc": "22/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 33,
+      "code": "f033",
+      "brt": "Ter 22/12 18:00 BRT",
+      "utc": "22/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 36,
+      "code": "f036",
+      "brt": "Ter 22/12 21:00 BRT",
+      "utc": "23/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 39,
+      "code": "f039",
+      "brt": "Qua 23/12 00:00 BRT",
+      "utc": "23/12 03Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 42,
+      "code": "f042",
+      "brt": "Qua 23/12 03:00 BRT",
+      "utc": "23/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 45,
+      "code": "f045",
+      "brt": "Qua 23/12 06:00 BRT",
+      "utc": "23/12 09Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 48,
+      "code": "f048",
+      "brt": "Qua 23/12 09:00 BRT",
+      "utc": "23/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 51,
+      "code": "f051",
+      "brt": "Qua 23/12 12:00 BRT",
+      "utc": "23/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 54,
+      "code": "f054",
+      "brt": "Qua 23/12 15:00 BRT",
+      "utc": "23/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 57,
+      "code": "f057",
+      "brt": "Qua 23/12 18:00 BRT",
+      "utc": "23/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 60,
+      "code": "f060",
+      "brt": "Qua 23/12 21:00 BRT",
+      "utc": "24/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 63,
+      "code": "f063",
+      "brt": "Qui 24/12 00:00 BRT",
+      "utc": "24/12 03Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 66,
+      "code": "f066",
+      "brt": "Qui 24/12 03:00 BRT",
+      "utc": "24/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 69,
+      "code": "f069",
+      "brt": "Qui 24/12 06:00 BRT",
+      "utc": "24/12 09Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 72,
+      "code": "f072",
+      "brt": "Qui 24/12 09:00 BRT",
+      "utc": "24/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 75,
+      "code": "f075",
+      "brt": "Qui 24/12 12:00 BRT",
+      "utc": "24/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 78,
+      "code": "f078",
+      "brt": "Qui 24/12 15:00 BRT",
+      "utc": "24/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 81,
+      "code": "f081",
+      "brt": "Qui 24/12 18:00 BRT",
+      "utc": "24/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 84,
+      "code": "f084",
+      "brt": "Qui 24/12 21:00 BRT",
+      "utc": "25/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 87,
+      "code": "f087",
+      "brt": "Sex 25/12 00:00 BRT",
+      "utc": "25/12 03Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 90,
+      "code": "f090",
+      "brt": "Sex 25/12 03:00 BRT",
+      "utc": "25/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 93,
+      "code": "f093",
+      "brt": "Sex 25/12 06:00 BRT",
+      "utc": "25/12 09Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 96,
+      "code": "f096",
+      "brt": "Sex 25/12 09:00 BRT",
+      "utc": "25/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 99,
+      "code": "f099",
+      "brt": "Sex 25/12 12:00 BRT",
+      "utc": "25/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 102,
+      "code": "f102",
+      "brt": "Sex 25/12 15:00 BRT",
+      "utc": "25/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 105,
+      "code": "f105",
+      "brt": "Sex 25/12 18:00 BRT",
+      "utc": "25/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 108,
+      "code": "f108",
+      "brt": "Sex 25/12 21:00 BRT",
+      "utc": "26/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 111,
+      "code": "f111",
+      "brt": "Sáb 26/12 00:00 BRT",
+      "utc": "26/12 03Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 114,
+      "code": "f114",
+      "brt": "Sáb 26/12 03:00 BRT",
+      "utc": "26/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 117,
+      "code": "f117",
+      "brt": "Sáb 26/12 06:00 BRT",
+      "utc": "26/12 09Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 120,
+      "code": "f120",
+      "brt": "Sáb 26/12 09:00 BRT",
+      "utc": "26/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 123,
+      "code": "f123",
+      "brt": "Sáb 26/12 12:00 BRT",
+      "utc": "26/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 126,
+      "code": "f126",
+      "brt": "Sáb 26/12 15:00 BRT",
+      "utc": "26/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 129,
+      "code": "f129",
+      "brt": "Sáb 26/12 18:00 BRT",
+      "utc": "26/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 132,
+      "code": "f132",
+      "brt": "Sáb 26/12 21:00 BRT",
+      "utc": "27/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 135,
+      "code": "f135",
+      "brt": "Dom 27/12 00:00 BRT",
+      "utc": "27/12 03Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 138,
+      "code": "f138",
+      "brt": "Dom 27/12 03:00 BRT",
+      "utc": "27/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 141,
+      "code": "f141",
+      "brt": "Dom 27/12 06:00 BRT",
+      "utc": "27/12 09Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 144,
+      "code": "f144",
+      "brt": "Dom 27/12 09:00 BRT",
+      "utc": "27/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 150,
+      "code": "f150",
+      "brt": "Dom 27/12 15:00 BRT",
+      "utc": "27/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 156,
+      "code": "f156",
+      "brt": "Dom 27/12 21:00 BRT",
+      "utc": "28/12 00Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 162,
+      "code": "f162",
+      "brt": "Seg 28/12 03:00 BRT",
+      "utc": "28/12 06Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 168,
+      "code": "f168",
+      "brt": "Seg 28/12 09:00 BRT",
+      "utc": "28/12 12Z",
+      "has_sounding": true
+    }
+  ]
+}
