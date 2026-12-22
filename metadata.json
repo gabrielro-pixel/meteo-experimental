@@ -1,7 +1,7 @@
 {
   "model": "ECMWF IFS 0.25°",
-  "cycle_utc": "21/12/2026 12Z",
-  "updated_brt": "21/12/2026 21:34 BRT",
+  "cycle_utc": "22/12/2026 00Z",
+  "updated_brt": "22/12/2026 05:48 BRT",
   "disclaimer": "Produto experimental baseado nos dados abertos ECMWF IFS 0.25° (CC-BY-4.0). Não substitui alertas oficiais da Defesa Civil ou órgãos meteorológicos.",
   "variables": [
     {
@@ -89,372 +89,372 @@
     {
       "idx": 0,
       "code": "f000",
-      "brt": "Seg 21/12 09:00 BRT",
-      "utc": "21/12 12Z",
-      "has_sounding": true
-    },
-    {
-      "idx": 3,
-      "code": "f003",
-      "brt": "Seg 21/12 12:00 BRT",
-      "utc": "21/12 15Z",
-      "has_sounding": false
-    },
-    {
-      "idx": 6,
-      "code": "f006",
-      "brt": "Seg 21/12 15:00 BRT",
-      "utc": "21/12 18Z",
-      "has_sounding": true
-    },
-    {
-      "idx": 9,
-      "code": "f009",
-      "brt": "Seg 21/12 18:00 BRT",
-      "utc": "21/12 21Z",
-      "has_sounding": false
-    },
-    {
-      "idx": 12,
-      "code": "f012",
       "brt": "Seg 21/12 21:00 BRT",
       "utc": "22/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 15,
-      "code": "f015",
+      "idx": 3,
+      "code": "f003",
       "brt": "Ter 22/12 00:00 BRT",
       "utc": "22/12 03Z",
       "has_sounding": false
     },
     {
-      "idx": 18,
-      "code": "f018",
+      "idx": 6,
+      "code": "f006",
       "brt": "Ter 22/12 03:00 BRT",
       "utc": "22/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 21,
-      "code": "f021",
+      "idx": 9,
+      "code": "f009",
       "brt": "Ter 22/12 06:00 BRT",
       "utc": "22/12 09Z",
       "has_sounding": false
     },
     {
-      "idx": 24,
-      "code": "f024",
+      "idx": 12,
+      "code": "f012",
       "brt": "Ter 22/12 09:00 BRT",
       "utc": "22/12 12Z",
       "has_sounding": true
     },
     {
-      "idx": 27,
-      "code": "f027",
+      "idx": 15,
+      "code": "f015",
       "brt": "Ter 22/12 12:00 BRT",
       "utc": "22/12 15Z",
       "has_sounding": false
     },
     {
-      "idx": 30,
-      "code": "f030",
+      "idx": 18,
+      "code": "f018",
       "brt": "Ter 22/12 15:00 BRT",
       "utc": "22/12 18Z",
       "has_sounding": true
     },
     {
-      "idx": 33,
-      "code": "f033",
+      "idx": 21,
+      "code": "f021",
       "brt": "Ter 22/12 18:00 BRT",
       "utc": "22/12 21Z",
       "has_sounding": false
     },
     {
-      "idx": 36,
-      "code": "f036",
+      "idx": 24,
+      "code": "f024",
       "brt": "Ter 22/12 21:00 BRT",
       "utc": "23/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 39,
-      "code": "f039",
+      "idx": 27,
+      "code": "f027",
       "brt": "Qua 23/12 00:00 BRT",
       "utc": "23/12 03Z",
       "has_sounding": false
     },
     {
-      "idx": 42,
-      "code": "f042",
+      "idx": 30,
+      "code": "f030",
       "brt": "Qua 23/12 03:00 BRT",
       "utc": "23/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 45,
-      "code": "f045",
+      "idx": 33,
+      "code": "f033",
       "brt": "Qua 23/12 06:00 BRT",
       "utc": "23/12 09Z",
       "has_sounding": false
     },
     {
-      "idx": 48,
-      "code": "f048",
+      "idx": 36,
+      "code": "f036",
       "brt": "Qua 23/12 09:00 BRT",
       "utc": "23/12 12Z",
       "has_sounding": true
     },
     {
-      "idx": 51,
-      "code": "f051",
+      "idx": 39,
+      "code": "f039",
       "brt": "Qua 23/12 12:00 BRT",
       "utc": "23/12 15Z",
       "has_sounding": false
     },
     {
-      "idx": 54,
-      "code": "f054",
+      "idx": 42,
+      "code": "f042",
       "brt": "Qua 23/12 15:00 BRT",
       "utc": "23/12 18Z",
       "has_sounding": true
     },
     {
-      "idx": 57,
-      "code": "f057",
+      "idx": 45,
+      "code": "f045",
       "brt": "Qua 23/12 18:00 BRT",
       "utc": "23/12 21Z",
       "has_sounding": false
     },
     {
-      "idx": 60,
-      "code": "f060",
+      "idx": 48,
+      "code": "f048",
       "brt": "Qua 23/12 21:00 BRT",
       "utc": "24/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 63,
-      "code": "f063",
+      "idx": 51,
+      "code": "f051",
       "brt": "Qui 24/12 00:00 BRT",
       "utc": "24/12 03Z",
       "has_sounding": false
     },
     {
-      "idx": 66,
-      "code": "f066",
+      "idx": 54,
+      "code": "f054",
       "brt": "Qui 24/12 03:00 BRT",
       "utc": "24/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 69,
-      "code": "f069",
+      "idx": 57,
+      "code": "f057",
       "brt": "Qui 24/12 06:00 BRT",
       "utc": "24/12 09Z",
       "has_sounding": false
     },
     {
-      "idx": 72,
-      "code": "f072",
+      "idx": 60,
+      "code": "f060",
       "brt": "Qui 24/12 09:00 BRT",
       "utc": "24/12 12Z",
       "has_sounding": true
     },
     {
-      "idx": 75,
-      "code": "f075",
+      "idx": 63,
+      "code": "f063",
       "brt": "Qui 24/12 12:00 BRT",
       "utc": "24/12 15Z",
       "has_sounding": false
     },
     {
-      "idx": 78,
-      "code": "f078",
+      "idx": 66,
+      "code": "f066",
       "brt": "Qui 24/12 15:00 BRT",
       "utc": "24/12 18Z",
       "has_sounding": true
     },
     {
-      "idx": 81,
-      "code": "f081",
+      "idx": 69,
+      "code": "f069",
       "brt": "Qui 24/12 18:00 BRT",
       "utc": "24/12 21Z",
       "has_sounding": false
     },
     {
-      "idx": 84,
-      "code": "f084",
+      "idx": 72,
+      "code": "f072",
       "brt": "Qui 24/12 21:00 BRT",
       "utc": "25/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 87,
-      "code": "f087",
+      "idx": 75,
+      "code": "f075",
       "brt": "Sex 25/12 00:00 BRT",
       "utc": "25/12 03Z",
       "has_sounding": false
     },
     {
-      "idx": 90,
-      "code": "f090",
+      "idx": 78,
+      "code": "f078",
       "brt": "Sex 25/12 03:00 BRT",
       "utc": "25/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 93,
-      "code": "f093",
+      "idx": 81,
+      "code": "f081",
       "brt": "Sex 25/12 06:00 BRT",
       "utc": "25/12 09Z",
       "has_sounding": false
     },
     {
-      "idx": 96,
-      "code": "f096",
+      "idx": 84,
+      "code": "f084",
       "brt": "Sex 25/12 09:00 BRT",
       "utc": "25/12 12Z",
       "has_sounding": true
     },
     {
-      "idx": 99,
-      "code": "f099",
+      "idx": 87,
+      "code": "f087",
       "brt": "Sex 25/12 12:00 BRT",
       "utc": "25/12 15Z",
       "has_sounding": false
     },
     {
-      "idx": 102,
-      "code": "f102",
+      "idx": 90,
+      "code": "f090",
       "brt": "Sex 25/12 15:00 BRT",
       "utc": "25/12 18Z",
       "has_sounding": true
     },
     {
-      "idx": 105,
-      "code": "f105",
+      "idx": 93,
+      "code": "f093",
       "brt": "Sex 25/12 18:00 BRT",
       "utc": "25/12 21Z",
       "has_sounding": false
     },
     {
-      "idx": 108,
-      "code": "f108",
+      "idx": 96,
+      "code": "f096",
       "brt": "Sex 25/12 21:00 BRT",
       "utc": "26/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 111,
-      "code": "f111",
+      "idx": 99,
+      "code": "f099",
       "brt": "Sáb 26/12 00:00 BRT",
       "utc": "26/12 03Z",
       "has_sounding": false
     },
     {
-      "idx": 114,
-      "code": "f114",
+      "idx": 102,
+      "code": "f102",
       "brt": "Sáb 26/12 03:00 BRT",
       "utc": "26/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 117,
-      "code": "f117",
+      "idx": 105,
+      "code": "f105",
       "brt": "Sáb 26/12 06:00 BRT",
       "utc": "26/12 09Z",
       "has_sounding": false
     },
     {
-      "idx": 120,
-      "code": "f120",
+      "idx": 108,
+      "code": "f108",
       "brt": "Sáb 26/12 09:00 BRT",
       "utc": "26/12 12Z",
       "has_sounding": true
     },
     {
-      "idx": 123,
-      "code": "f123",
+      "idx": 111,
+      "code": "f111",
       "brt": "Sáb 26/12 12:00 BRT",
       "utc": "26/12 15Z",
       "has_sounding": false
     },
     {
-      "idx": 126,
-      "code": "f126",
+      "idx": 114,
+      "code": "f114",
       "brt": "Sáb 26/12 15:00 BRT",
       "utc": "26/12 18Z",
       "has_sounding": true
     },
     {
-      "idx": 129,
-      "code": "f129",
+      "idx": 117,
+      "code": "f117",
       "brt": "Sáb 26/12 18:00 BRT",
       "utc": "26/12 21Z",
       "has_sounding": false
     },
     {
-      "idx": 132,
-      "code": "f132",
+      "idx": 120,
+      "code": "f120",
       "brt": "Sáb 26/12 21:00 BRT",
       "utc": "27/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 135,
-      "code": "f135",
+      "idx": 123,
+      "code": "f123",
       "brt": "Dom 27/12 00:00 BRT",
       "utc": "27/12 03Z",
       "has_sounding": false
     },
     {
-      "idx": 138,
-      "code": "f138",
+      "idx": 126,
+      "code": "f126",
       "brt": "Dom 27/12 03:00 BRT",
       "utc": "27/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 141,
-      "code": "f141",
+      "idx": 129,
+      "code": "f129",
       "brt": "Dom 27/12 06:00 BRT",
       "utc": "27/12 09Z",
       "has_sounding": false
     },
     {
-      "idx": 144,
-      "code": "f144",
+      "idx": 132,
+      "code": "f132",
       "brt": "Dom 27/12 09:00 BRT",
       "utc": "27/12 12Z",
       "has_sounding": true
     },
     {
-      "idx": 150,
-      "code": "f150",
+      "idx": 135,
+      "code": "f135",
+      "brt": "Dom 27/12 12:00 BRT",
+      "utc": "27/12 15Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 138,
+      "code": "f138",
       "brt": "Dom 27/12 15:00 BRT",
       "utc": "27/12 18Z",
       "has_sounding": true
     },
     {
-      "idx": 156,
-      "code": "f156",
+      "idx": 141,
+      "code": "f141",
+      "brt": "Dom 27/12 18:00 BRT",
+      "utc": "27/12 21Z",
+      "has_sounding": false
+    },
+    {
+      "idx": 144,
+      "code": "f144",
       "brt": "Dom 27/12 21:00 BRT",
       "utc": "28/12 00Z",
       "has_sounding": true
     },
     {
-      "idx": 162,
-      "code": "f162",
+      "idx": 150,
+      "code": "f150",
       "brt": "Seg 28/12 03:00 BRT",
       "utc": "28/12 06Z",
       "has_sounding": true
     },
     {
-      "idx": 168,
-      "code": "f168",
+      "idx": 156,
+      "code": "f156",
       "brt": "Seg 28/12 09:00 BRT",
       "utc": "28/12 12Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 162,
+      "code": "f162",
+      "brt": "Seg 28/12 15:00 BRT",
+      "utc": "28/12 18Z",
+      "has_sounding": true
+    },
+    {
+      "idx": 168,
+      "code": "f168",
+      "brt": "Seg 28/12 21:00 BRT",
+      "utc": "29/12 00Z",
       "has_sounding": true
     }
   ]
