@@ -1,7 +1,7 @@
 {
   "model": "ECMWF IFS 0.25°",
   "cycle_utc": "21/12/2026 12Z",
-  "updated_brt": "21/12/2026 19:06 BRT",
+  "updated_brt": "21/12/2026 21:34 BRT",
   "disclaimer": "Produto experimental baseado nos dados abertos ECMWF IFS 0.25° (CC-BY-4.0). Não substitui alertas oficiais da Defesa Civil ou órgãos meteorológicos.",
   "variables": [
     {
