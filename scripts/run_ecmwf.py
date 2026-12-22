@@ -579,6 +579,51 @@ SCP_ANCHOR_COLS = [
 ]
 SCP_LVLS, SCP_CMAP, SCP_NORM = build_smooth_scale(SCP_TICKS, SCP_ANCHOR_COLS, sub=4)
 
+# === Paleta Severa Profissional (unificada com WRF-SC) ===
+def _build_severe_scale(ticks, sub=8):
+    from matplotlib.colors import LinearSegmentedColormap, ListedColormap, BoundaryNorm
+    stops = [
+        (0.00, "#cccccc"),
+        (0.07, "#828282"),
+        (0.11, "#626e75"),
+        (0.14, "#00d4ff"),
+        (0.18, "#00d98b"),
+        (0.23, "#30e61c"),
+        (0.30, "#f5f500"),
+        (0.38, "#ff9900"),
+        (0.47, "#e60000"),
+        (0.56, "#8c0000"),
+        (0.64, "#4f000e"),
+        (0.73, "#6e008f"),
+        (0.82, "#b800e6"),
+        (0.90, "#ff3df5"),
+        (0.96, "#ffadff"),
+        (1.00, "#ffffff"),
+    ]
+    base = LinearSegmentedColormap.from_list("severe_pro", stops, N=512)
+    n_seg = len(ticks) - 1
+    levels, colors = [], []
+    for i in range(n_seg):
+        a0, a1 = float(ticks[i]), float(ticks[i + 1])
+        for j in range(sub):
+            levels.append(a0 + (a1 - a0) * (j / sub))
+            pos = (i + (j + 0.5) / sub) / n_seg
+            colors.append(base(pos))
+    levels.append(float(ticks[-1]))
+    cmap = ListedColormap(colors)
+    cmap.set_over("#ffffff")
+    cmap.set_under("#cccccc")
+    norm = BoundaryNorm(levels, len(colors))
+    return levels, cmap, norm
+
+
+CAPE_TICKS = [250, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4250, 5000]
+CAPE_LVLS, CAPE_CMAP, CAPE_NORM = _build_severe_scale(CAPE_TICKS, sub=8)
+
+SCP_TICKS = [0.1, 0.5, 1, 2, 4, 6, 8, 12, 16, 20, 26, 32]
+SCP_LVLS, SCP_CMAP, SCP_NORM = _build_severe_scale(SCP_TICKS, sub=8)
+
+
 
 def get_geoms():
     global _GEOMS
