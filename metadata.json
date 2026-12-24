@@ -1,38 +1,93 @@
 {
   "model": "ECMWF IFS 0.25°",
   "cycle_utc": "23/12/2026 12Z",
-  "updated_brt": "23/12/2026 17:34 BRT",
+  "updated_brt": "23/12/2026 21:55 BRT",
   "disclaimer": "Produto experimental baseado nos dados abertos ECMWF IFS 0.25° (CC-BY-4.0). Não substitui alertas oficiais da Defesa Civil ou órgãos meteorológicos.",
   "variables": [
     {
-      "id": "mslp_prec",
-      "name": "MSLP + Chuva",
-      "mp4": "maps/mslp_prec.mp4"
+      "id": "t2",
+      "name": "Temp. 2m (°C)",
+      "mp4": "maps/t2.mp4"
+    },
+    {
+      "id": "td2",
+      "name": "Orvalho 2m (°C)",
+      "mp4": "maps/td2.mp4"
+    },
+    {
+      "id": "rain3h",
+      "name": "Chuva 3h (mm)",
+      "mp4": "maps/rain3h.mp4"
+    },
+    {
+      "id": "rainacc",
+      "name": "Chuva Acumulada",
+      "mp4": "maps/rainacc.mp4"
+    },
+    {
+      "id": "mslp_wind",
+      "name": "MSLP + Vento 10m",
+      "mp4": "maps/mslp_wind.mp4"
+    },
+    {
+      "id": "mlcape",
+      "name": "MLCAPE",
+      "mp4": "maps/mlcape.mp4"
+    },
+    {
+      "id": "sbcape",
+      "name": "SBCAPE",
+      "mp4": "maps/sbcape.mp4"
+    },
+    {
+      "id": "mucape",
+      "name": "MUCAPE",
+      "mp4": "maps/mucape.mp4"
+    },
+    {
+      "id": "cin",
+      "name": "CIN (Tampa)",
+      "mp4": "maps/cin.mp4"
+    },
+    {
+      "id": "shear06",
+      "name": "Shear 0–6 km",
+      "mp4": "maps/shear06.mp4"
+    },
+    {
+      "id": "cape_shear",
+      "name": "CAPE × Shear",
+      "mp4": "maps/cape_shear.mp4"
+    },
+    {
+      "id": "srh03",
+      "name": "SRH 0–3 km",
+      "mp4": "maps/srh03.mp4"
+    },
+    {
+      "id": "scp",
+      "name": "SCP (HS)",
+      "mp4": "maps/scp.mp4"
+    },
+    {
+      "id": "stp",
+      "name": "STP (HS)",
+      "mp4": "maps/stp.mp4"
+    },
+    {
+      "id": "jbn850",
+      "name": "850 hPa JBN",
+      "mp4": "maps/jbn850.mp4"
     },
     {
       "id": "h500_vort",
-      "name": "500 hPa Cavado & Vort",
+      "name": "500 hPa Vort",
       "mp4": "maps/h500_vort.mp4"
     },
     {
       "id": "jet200",
       "name": "200 hPa Jato",
       "mp4": "maps/jet200.mp4"
-    },
-    {
-      "id": "jbn850",
-      "name": "850 hPa JBN & θe",
-      "mp4": "maps/jbn850.mp4"
-    },
-    {
-      "id": "cape_shear",
-      "name": "MUCAPE + Shear 0–6km",
-      "mp4": "maps/cape_shear.mp4"
-    },
-    {
-      "id": "scp_srh",
-      "name": "SCP (HS) + SRH 0–3km",
-      "mp4": "maps/scp_srh.mp4"
     }
   ],
   "cities": [
