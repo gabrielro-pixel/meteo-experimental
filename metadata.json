@@ -1,7 +1,7 @@
 {
   "model": "ECMWF IFS 0.25°",
   "cycle_utc": "29/12/2026 12Z",
-  "updated_brt": "29/12/2026 17:39 BRT",
+  "updated_brt": "29/12/2026 19:46 BRT",
   "disclaimer": "Produto experimental baseado nos dados abertos ECMWF IFS 0.25° (CC-BY-4.0). Não substitui alertas oficiais da Defesa Civil ou órgãos meteorológicos.",
   "variables": [
     {
@@ -30,6 +30,21 @@
       "mp4": "maps/mslp_wind.mp4"
     },
     {
+      "id": "gust10m",
+      "name": "Rajada Máx. 10m",
+      "mp4": "maps/gust10m.mp4"
+    },
+    {
+      "id": "pwat",
+      "name": "PWAT (Água Precip.)",
+      "mp4": "maps/pwat.mp4"
+    },
+    {
+      "id": "tcc",
+      "name": "Nuvens (%)",
+      "mp4": "maps/tcc.mp4"
+    },
+    {
       "id": "mlcape",
       "name": "MLCAPE",
       "mp4": "maps/mlcape.mp4"
@@ -50,6 +65,41 @@
       "mp4": "maps/cin.mp4"
     },
     {
+      "id": "dcape",
+      "name": "DCAPE (Downburst)",
+      "mp4": "maps/dcape.mp4"
+    },
+    {
+      "id": "mllcl",
+      "name": "MLLCL (Base Nuvem)",
+      "mp4": "maps/mllcl.mp4"
+    },
+    {
+      "id": "lr03",
+      "name": "Lapse Rate 0–3 km",
+      "mp4": "maps/lr03.mp4"
+    },
+    {
+      "id": "lr75",
+      "name": "Lapse Rate 700–500",
+      "mp4": "maps/lr75.mp4"
+    },
+    {
+      "id": "lr85",
+      "name": "Lapse Rate 850–500",
+      "mp4": "maps/lr85.mp4"
+    },
+    {
+      "id": "shear01",
+      "name": "Shear 0–1 km",
+      "mp4": "maps/shear01.mp4"
+    },
+    {
+      "id": "shear03",
+      "name": "Shear 0–3 km",
+      "mp4": "maps/shear03.mp4"
+    },
+    {
       "id": "shear06",
       "name": "Shear 0–6 km",
       "mp4": "maps/shear06.mp4"
@@ -58,6 +108,11 @@
       "id": "cape_shear",
       "name": "CAPE × Shear",
       "mp4": "maps/cape_shear.mp4"
+    },
+    {
+      "id": "srh01",
+      "name": "SRH 0–1 km",
+      "mp4": "maps/srh01.mp4"
     },
     {
       "id": "srh03",
@@ -75,9 +130,29 @@
       "mp4": "maps/stp.mp4"
     },
     {
+      "id": "ship",
+      "name": "SHIP (Granizo)",
+      "mp4": "maps/ship.mp4"
+    },
+    {
+      "id": "t850_thk",
+      "name": "850 hPa T + Espess.",
+      "mp4": "maps/t850_thk.mp4"
+    },
+    {
       "id": "jbn850",
       "name": "850 hPa JBN",
       "mp4": "maps/jbn850.mp4"
+    },
+    {
+      "id": "rh700",
+      "name": "700 hPa UR (%)",
+      "mp4": "maps/rh700.mp4"
+    },
+    {
+      "id": "omega500",
+      "name": "500 hPa Ômega",
+      "mp4": "maps/omega500.mp4"
     },
     {
       "id": "h500_vort",
@@ -92,16 +167,76 @@
   ],
   "cities": [
     {
+      "id": "imarui",
+      "name": "Imaruí (SC)"
+    },
+    {
+      "id": "florianopolis",
+      "name": "Florianópolis (SC)"
+    },
+    {
       "id": "laguna",
       "name": "Laguna (SC)"
+    },
+    {
+      "id": "criciuma",
+      "name": "Criciúma (SC)"
+    },
+    {
+      "id": "lages",
+      "name": "Lages (SC)"
+    },
+    {
+      "id": "sao_joaquim",
+      "name": "São Joaquim (SC)"
+    },
+    {
+      "id": "blumenau",
+      "name": "Blumenau (SC)"
+    },
+    {
+      "id": "joinville",
+      "name": "Joinville (SC)"
     },
     {
       "id": "chapeco",
       "name": "Chapecó (SC)"
     },
     {
-      "id": "florianopolis",
-      "name": "Florianópolis (SC)"
+      "id": "sao_miguel_oeste",
+      "name": "S. M. do Oeste (SC)"
+    },
+    {
+      "id": "cacador",
+      "name": "Caçador (SC)"
+    },
+    {
+      "id": "porto_alegre",
+      "name": "Porto Alegre (RS)"
+    },
+    {
+      "id": "santa_maria",
+      "name": "Santa Maria (RS)"
+    },
+    {
+      "id": "passo_fundo",
+      "name": "Passo Fundo (RS)"
+    },
+    {
+      "id": "caxias_sul",
+      "name": "Caxias do Sul (RS)"
+    },
+    {
+      "id": "pelotas",
+      "name": "Pelotas (RS)"
+    },
+    {
+      "id": "uruguaiana",
+      "name": "Uruguaiana (RS)"
+    },
+    {
+      "id": "santo_angelo",
+      "name": "Santo Ângelo (RS)"
     },
     {
       "id": "curitiba",
@@ -109,35 +244,23 @@
     },
     {
       "id": "cascavel",
-      "name": "Cascavel / Oeste (PR)"
+      "name": "Cascavel (PR)"
     },
     {
-      "id": "porto_alegre",
-      "name": "Porto Alegre (RS)"
+      "id": "foz_iguacu",
+      "name": "Foz do Iguaçu (PR)"
     },
     {
-      "id": "sao_paulo",
-      "name": "São Paulo (SP)"
+      "id": "pato_branco",
+      "name": "Pato Branco (PR)"
     },
     {
-      "id": "campo_grande",
-      "name": "Campo Grande (MS)"
+      "id": "guarapuava",
+      "name": "Guarapuava (PR)"
     },
     {
-      "id": "belo_horizonte",
-      "name": "Belo Horizonte (MG)"
-    },
-    {
-      "id": "rio_de_janeiro",
-      "name": "Rio de Janeiro (RJ)"
-    },
-    {
-      "id": "vitoria",
-      "name": "Vitória (ES)"
-    },
-    {
-      "id": "goiania_df",
-      "name": "Goiânia / DF"
+      "id": "londrina",
+      "name": "Londrina (PR)"
     }
   ],
   "steps": [
@@ -153,7 +276,7 @@
       "code": "f003",
       "brt": "Ter 29/12 12:00 BRT",
       "utc": "29/12 15Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 6,
@@ -167,7 +290,7 @@
       "code": "f009",
       "brt": "Ter 29/12 18:00 BRT",
       "utc": "29/12 21Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 12,
@@ -181,7 +304,7 @@
       "code": "f015",
       "brt": "Qua 30/12 00:00 BRT",
       "utc": "30/12 03Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 18,
@@ -195,7 +318,7 @@
       "code": "f021",
       "brt": "Qua 30/12 06:00 BRT",
       "utc": "30/12 09Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 24,
@@ -209,7 +332,7 @@
       "code": "f027",
       "brt": "Qua 30/12 12:00 BRT",
       "utc": "30/12 15Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 30,
@@ -223,7 +346,7 @@
       "code": "f033",
       "brt": "Qua 30/12 18:00 BRT",
       "utc": "30/12 21Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 36,
@@ -237,7 +360,7 @@
       "code": "f039",
       "brt": "Qui 31/12 00:00 BRT",
       "utc": "31/12 03Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 42,
@@ -251,7 +374,7 @@
       "code": "f045",
       "brt": "Qui 31/12 06:00 BRT",
       "utc": "31/12 09Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 48,
@@ -265,7 +388,7 @@
       "code": "f051",
       "brt": "Qui 31/12 12:00 BRT",
       "utc": "31/12 15Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 54,
@@ -279,7 +402,7 @@
       "code": "f057",
       "brt": "Qui 31/12 18:00 BRT",
       "utc": "31/12 21Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 60,
@@ -293,7 +416,7 @@
       "code": "f063",
       "brt": "Sex 01/01 00:00 BRT",
       "utc": "01/01 03Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 66,
@@ -307,7 +430,7 @@
       "code": "f069",
       "brt": "Sex 01/01 06:00 BRT",
       "utc": "01/01 09Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 72,
@@ -321,7 +444,7 @@
       "code": "f075",
       "brt": "Sex 01/01 12:00 BRT",
       "utc": "01/01 15Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 78,
@@ -335,7 +458,7 @@
       "code": "f081",
       "brt": "Sex 01/01 18:00 BRT",
       "utc": "01/01 21Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 84,
@@ -349,7 +472,7 @@
       "code": "f087",
       "brt": "Sáb 02/01 00:00 BRT",
       "utc": "02/01 03Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 90,
@@ -363,7 +486,7 @@
       "code": "f093",
       "brt": "Sáb 02/01 06:00 BRT",
       "utc": "02/01 09Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 96,
@@ -377,7 +500,7 @@
       "code": "f099",
       "brt": "Sáb 02/01 12:00 BRT",
       "utc": "02/01 15Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 102,
@@ -391,7 +514,7 @@
       "code": "f105",
       "brt": "Sáb 02/01 18:00 BRT",
       "utc": "02/01 21Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 108,
@@ -405,7 +528,7 @@
       "code": "f111",
       "brt": "Dom 03/01 00:00 BRT",
       "utc": "03/01 03Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 114,
@@ -419,7 +542,7 @@
       "code": "f117",
       "brt": "Dom 03/01 06:00 BRT",
       "utc": "03/01 09Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 120,
@@ -433,7 +556,7 @@
       "code": "f123",
       "brt": "Dom 03/01 12:00 BRT",
       "utc": "03/01 15Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 126,
@@ -447,7 +570,7 @@
       "code": "f129",
       "brt": "Dom 03/01 18:00 BRT",
       "utc": "03/01 21Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 132,
@@ -461,7 +584,7 @@
       "code": "f135",
       "brt": "Seg 04/01 00:00 BRT",
       "utc": "04/01 03Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 138,
@@ -475,7 +598,7 @@
       "code": "f141",
       "brt": "Seg 04/01 06:00 BRT",
       "utc": "04/01 09Z",
-      "has_sounding": false
+      "has_sounding": true
     },
     {
       "idx": 144,
